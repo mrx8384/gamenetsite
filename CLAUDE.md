@@ -13,6 +13,7 @@ ATOM GAME CLUB is a Persian-first (fa-IR, RTL) gaming platform:
 - Partner registration, approval workflow, dashboard, subscriptions (bought online through the gateway since 2026-11-04 when a plan is marked «قابل خرید آنلاین», or granted free by admins)
 - Existing **Game Catalog** (Python, from `game-catalog.zip`) integrated under `/game-catalog`
 - Tournaments (Challonge-style, owner request 2026-10-23): single elimination (+ third place), double elimination (grand final reset/single/none), round robin (single/double), groups + knockout, Swiss, leaderboard (points per round). Organized by admins and by partners whose subscription includes `TOURNAMENT_HOST`; online sign-up and manual names; results entered by the organizer only
+- Game lists: customers pick games in the Game Catalog and send them to staff (Admin → لیست بازی‌ها, ADMIN + SUPPORT)
 - Online support chat (owner request 2026-10-25): floating widget for logged-in users, answered by ADMIN or the new `SUPPORT` role in `/admin/support`; badge + sound, SMS to staff, SMS/email to offline customers
 - Gamepad Tester at `/partner/gamepad-tester` (moved from /tournaments 2026-11-05, old URL redirects): PlayStation calibration/tests + Xbox test, for approved partners with an active subscription and admins
 - One centralized admin panel at `/admin`
@@ -61,6 +62,7 @@ Communication with the owner: **Persian**. Code, comments, technical docs: **Eng
 - Server status dashboard (owner request 2026-11-08): **done** — Admin → وضعیت سرور (`/admin/server`): live CPU/RAM/disk/network/processes from `/proc` + per-minute history (`ServerMetric`, sampler started in `src/instrumentation.ts`, 31-day retention in `pnpm maintenance`). PROGRESS 62.
 - GameNet software account for partners (owner request 2026-11-11): **done** — features `GAMENET_APP` / `GAMENET_REMOTE`, `src/features/gamenet-license/` talks to the license server's `/api/v1` with an API key (`GAMENET_LICENSE_API_URL`, `GAMENET_LICENSE_API_KEY`); the site is the source of truth for the end date. PROGRESS 64.
 - Shop category list shows sub-categories nested under their main category (owner request 2026-12-03): **done and live** (owner confirmed) — PROGRESS 72.
+- Game lists from the catalog (owner request 2026-12-03): **done** — customers pick games in `/game-catalog/ps4|ps5` and send them with name, mobile and console; staff (ADMIN + SUPPORT) handle them in Admin → لیست بازی‌ها (`src/features/game-requests/`, models `GameRequest`/`GameRequestItem`, section switch `gameRequests`, texts group `gameRequest`). PROGRESS 73.
 - Code is on GitHub: `mrx8384/gamenetsite` (branch `main`).
 
 ### Owner decisions (2026-10-22)
@@ -204,7 +206,7 @@ See `docs/ROADMAP.md` (Phases 3–12).
 
 - Do **not** rewrite or delete the existing Game Catalog or its data without explicit approval. Never edit files in `services/game-catalog/`. Never write to an imported `catalog.db`; open it read-only.
 - Never create default admin accounts or passwords; use `pnpm admin:create`.
-- Authorization: every admin page/action calls `requireRole`/`assertRole` itself — the admin layout and `proxy.ts` are not security boundaries. The admin layout also admits `SUPPORT`, so **new admin pages must require `["ADMIN"]` explicitly** (only support pages allow `SUPPORT`).
+- Authorization: every admin page/action calls `requireRole`/`assertRole` itself — the admin layout and `proxy.ts` are not security boundaries. The admin layout also admits `SUPPORT`, so **new admin pages must require `["ADMIN"]` explicitly** (only support pages and `/admin/game-requests` allow `SUPPORT`).
 - Do **not** reverse-proxy the original catalog to the public internet (its admin is protected only by a localhost check).
 - Do **not** modify the ATOM GAME CLUB logo.
 - Bookings change only through `src/features/booking/service.ts` (shift row lock); discount codes are applied only with `lockDiscount` + `recordRedemption` inside the purchase transaction (`src/features/discounts/service.ts`). The public API (`/api/v1`) authenticates with `authenticate(request, scope)` from `src/features/api/auth.ts`; never expose customer data without a scope check.

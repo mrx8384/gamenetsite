@@ -7,6 +7,7 @@ import {
   CalendarCheck,
   FolderTree,
   KeyRound,
+  ListChecks,
   TicketPercent,
   Gamepad2,
   Gift,
@@ -42,6 +43,7 @@ interface AdminNavItem {
 export const adminNav: AdminNavItem[] = [
   { href: "/admin", label: "داشبورد", icon: LayoutDashboard },
   { href: "/admin/support", label: "پشتیبانی آنلاین", icon: Headset, roles: ["ADMIN", "SUPPORT"] },
+  { href: "/admin/game-requests", label: "لیست بازی‌ها", icon: ListChecks, roles: ["ADMIN", "SUPPORT"] },
   { href: "/admin/users", label: "کاربران", icon: Users },
   { href: "/admin/products", label: "محصولات", icon: Package },
   { href: "/admin/categories", label: "دسته‌بندی‌ها", icon: FolderTree },
@@ -85,12 +87,12 @@ function chime() {
   }
 }
 
-/** Waiting support conversations; plays a chime when the number grows. */
-function useSupportBadge() {
+/** Polls a staff counter (waiting chats, new game lists); plays a chime when the number grows. */
+function useStaffBadge(url: string) {
   const [count, setCount] = React.useState(0);
   const prev = React.useRef<number | null>(null);
   usePolling(async () => {
-    const res = await fetch("/api/admin/support/unread", { cache: "no-store" });
+    const res = await fetch(url, { cache: "no-store" });
     if (!res.ok) return;
     const { count: next } = (await res.json()) as { count: number };
     if (prev.current !== null && next > prev.current) chime();
@@ -102,13 +104,15 @@ function useSupportBadge() {
 
 export function AdminNav({ role }: { role: StaffRole }) {
   const pathname = usePathname();
-  const waiting = useSupportBadge();
+  const waiting = useStaffBadge("/api/admin/support/unread");
+  const newLists = useStaffBadge("/api/admin/game-requests/new");
   const items = adminNav.filter((i) => (i.roles ?? ["ADMIN"]).includes(role));
   return (
     <nav aria-label="منوی مدیریت" className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
       {items.map(({ href, label, icon: Icon }) => {
         const active = href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
-        const badge = href === "/admin/support" && waiting > 0 ? waiting : 0;
+        const badge = href === "/admin/support" ? waiting : href === "/admin/game-requests" ? newLists : 0;
+        const badgeLabel = href === "/admin/support" ? "گفت‌وگوی منتظر پاسخ" : "لیست بازی جدید";
         return (
           <Link
             key={href}
@@ -122,7 +126,7 @@ export function AdminNav({ role }: { role: StaffRole }) {
             <Icon className="size-4" aria-hidden />
             {label}
             {badge ? (
-              <span className="ms-auto min-w-5 rounded-full bg-destructive px-1.5 text-center text-xs font-bold text-white" aria-label={`${badge.toLocaleString("fa-IR")} گفت‌وگوی منتظر پاسخ`}>
+              <span className="ms-auto min-w-5 rounded-full bg-destructive px-1.5 text-center text-xs font-bold text-white" aria-label={`${badge.toLocaleString("fa-IR")} ${badgeLabel}`}>
                 {badge.toLocaleString("fa-IR")}
               </span>
             ) : null}

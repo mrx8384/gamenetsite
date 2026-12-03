@@ -10,6 +10,8 @@ import { Container } from "@/components/layout/container";
 import { Skeleton } from "@/components/ui/skeleton";
 import { platformFromSlug } from "@/features/game-catalog/constants";
 import { getCatalogPlatform } from "@/features/game-catalog/queries";
+import { getSectionVisibility } from "@/features/settings/sections";
+import { getSiteSettings } from "@/features/settings/site";
 
 export function generateStaticParams() {
   return [{ platform: "ps4" }, { platform: "ps5" }];
@@ -38,8 +40,8 @@ async function PlatformCatalog({ params }: { params: Promise<{ platform: string 
   const platform = platformFromSlug((await params).platform);
   if (!platform) notFound();
   await connection();
-  const data = await getCatalogPlatform(platform);
-  return <CatalogBrowser platform={platform} categories={data.categories} games={data.games} />;
+  const [data, sections, requestTexts] = await Promise.all([getCatalogPlatform(platform), getSectionVisibility(), getSiteSettings("gameRequest")]);
+  return <CatalogBrowser platform={platform} categories={data.categories} games={data.games} request={sections.gameRequests ? requestTexts : null} />;
 }
 
 function CatalogSkeleton() {

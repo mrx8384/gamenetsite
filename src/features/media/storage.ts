@@ -71,7 +71,7 @@ export async function storeImage(
 export async function deleteUnusedMedia(ids: string[]): Promise<number> {
   if (ids.length === 0) return 0;
   const unused = await db.media.findMany({
-    where: { id: { in: ids }, catalogGames: { none: {} }, productImages: { none: {} }, newsCovers: { none: {} }, categoryImages: { none: {} }, organizations: { none: {} }, parkAttractions: { none: {} }, partnerLogos: { none: {} }, partnerPendingLogos: { none: {} } },
+    where: { id: { in: ids }, catalogGames: { none: {} }, productImages: { none: {} }, newsCovers: { none: {} }, categoryImages: { none: {} }, organizations: { none: {} }, parkAttractions: { none: {} }, partnerLogos: { none: {} }, partnerPendingLogos: { none: {} }, gameRequestItems: { none: {} } },
     select: { id: true, storageKey: true },
   });
   for (const m of unused) {

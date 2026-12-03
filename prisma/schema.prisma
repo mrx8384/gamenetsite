@@ -71,6 +71,8 @@ model User {
   bookings               Booking[]
   discountRedemptions    DiscountRedemption[]
   apiKeysCreated         ApiKey[]
+  gameRequests           GameRequest[]           @relation("GameRequestCustomer")
+  gameRequestsHandled    GameRequest[]           @relation("GameRequestStaff")
 
   @@index([role])
   @@map("users")
@@ -196,6 +198,7 @@ model Media {
   parkAttractions     ParkAttraction[]
   partnerLogos        PartnerProfile[]       @relation("PartnerLogo")
   partnerPendingLogos PartnerProfile[]       @relation("PartnerPendingLogo")
+  gameRequestItems    GameRequestItem[]
 
   @@index([sha256])
   @@map("media")
@@ -419,6 +422,7 @@ model Order {
   rewardRedemption   RewardRedemption?
 
   discountRedemption DiscountRedemption?
+
   @@index([userId, createdAt])
   @@index([status, createdAt])
   @@map("orders")
@@ -727,9 +731,10 @@ model CatalogGame {
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
-  category  CatalogCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  image     Media             @relation(fields: [imageId], references: [id], onDelete: Restrict)
-  importRun CatalogImportRun? @relation(fields: [importRunId], references: [id], onDelete: SetNull)
+  category     CatalogCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  image        Media             @relation(fields: [imageId], references: [id], onDelete: Restrict)
+  importRun    CatalogImportRun? @relation(fields: [importRunId], references: [id], onDelete: SetNull)
+  requestItems GameRequestItem[]
 
   @@index([platform, position])
   @@index([categoryId])
@@ -940,6 +945,7 @@ model TournamentEntry {
   participant TournamentParticipant? @relation(fields: [participantId], references: [id], onDelete: SetNull)
 
   discountRedemption DiscountRedemption?
+
   @@index([tournamentId, status])
   @@index([userId])
   @@index([status, paymentDeadline])
@@ -1491,4 +1497,59 @@ model ApiKey {
   createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   @@map("api_keys")
+}
+
+// ───────────────────────── Game requests (catalog → staff) ─────────────────────────
+
+enum GameRequestStatus {
+  NEW
+  IN_PROGRESS
+  DONE
+}
+
+/// A customer's list of games picked in the public Game Catalog and sent to staff (Admin → لیست بازی‌ها).
+model GameRequest {
+  id          String            @id @default(cuid())
+  /// Short human code shown to the customer and staff (e.g. G-4821).
+  code        String            @unique @db.VarChar(12)
+  userId      String?
+  firstName   String            @db.VarChar(60)
+  lastName    String            @db.VarChar(60)
+  phone       String            @db.VarChar(11)
+  /// Console type chosen by the customer (key from GAME_REQUEST_CONSOLES).
+  console     String            @db.VarChar(20)
+  note        String?           @db.VarChar(500)
+  status      GameRequestStatus @default(NEW)
+  staffNote   String?           @db.VarChar(1000)
+  handledById String?
+  handledAt   DateTime?
+  ipHash      String?           @db.Char(64)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  user      User?             @relation("GameRequestCustomer", fields: [userId], references: [id], onDelete: SetNull)
+  handledBy User?             @relation("GameRequestStaff", fields: [handledById], references: [id], onDelete: SetNull)
+  items     GameRequestItem[]
+
+  @@index([status, createdAt])
+  @@map("game_requests")
+}
+
+/// One picked game; name/platform are snapshots and the image stays even if the game leaves the catalog.
+model GameRequestItem {
+  id        String          @id @default(cuid())
+  requestId String
+  gameId    String?         @db.VarChar(12)
+  name      String          @db.VarChar(80)
+  platform  CatalogPlatform
+  imageId   String?
+  position  Int             @default(0)
+
+  request GameRequest  @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  game    CatalogGame? @relation(fields: [gameId], references: [id], onDelete: SetNull)
+  image   Media?       @relation(fields: [imageId], references: [id], onDelete: SetNull)
+
+  @@index([requestId, position])
+  @@index([imageId])
+  @@map("game_request_items")
 }
