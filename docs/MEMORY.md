@@ -41,7 +41,7 @@ Shop + cart + checkout + orders (Bale wallet gateway, test token so far) · news
 - **Public API v1 of the site** (PROGRESS 70, `docs/API.md`): keys in Admin → کلیدهای API (`atm_…`, shown once), scopes `booking:read` / `booking:write` / `discount:read`; routes `/api/v1/ping`, `/booking/shifts`, `/booking/availability`, `/bookings`, `/bookings/{code}`, `/discounts/check`. (Different from the GameNet license server's `gnk_…` keys.)
 - **Payment gateway switch** (PROGRESS 70): gateways with credentials in `.env` are listed in Admin → تنظیمات فروش → «درگاه پرداخت»; admin picks the active one. Payments are verified with the gateway stored on the payment.
 - **3D world «فوتبال نشسته»** mini-game on the FOOTBALLS table (PROGRESS 71), synced from `mrx8384/gameatom`.
-- **Shop sub-categories** (2026-12-03, PROGRESS 72): `/shop` shows sub-categories nested under their main category (desktop tree with guide line; phone: second row after choosing a main category).
+- **Shop sub-categories** (2026-12-03, PROGRESS 72): `/shop` shows sub-categories nested under their main category (desktop tree with guide line; phone: second row after choosing a main category). Owner updated the server and confirmed it works.
 - **Last PROGRESS entry: 72** (next entry = 73).
 
 ## GameNet software ↔ site (latest work, 2026-11-11)
