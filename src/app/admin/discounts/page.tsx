@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, LoadingRows } from "@/components/ui/states";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { deleteDiscountCode } from "@/features/discounts/admin-actions";
+import { COUNTING_REDEMPTIONS } from "@/features/discounts/service";
 import { describeDiscount, SCOPE_LABELS, type DiscountScope } from "@/features/discounts/rules";
 import { requireRole } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
@@ -37,8 +38,7 @@ async function DiscountsTable() {
   const now = new Date();
   const codes = await db.discountCode.findMany({ orderBy: { createdAt: "desc" }, take: 200 });
   if (codes.length === 0) return <EmptyState icon={TicketPercent} title="هنوز کد تخفیفی نساخته‌اید" description="با «کد تخفیف جدید» یک کد درصدی یا مبلغ ثابت بسازید." />;
-  const counting = { OR: [{ order: { status: { not: "CANCELLED" as const } } }, { booking: { status: { not: "CANCELLED" as const } } }, { tournamentEntry: { status: { not: "CANCELLED" as const } } }] };
-  const usage = await db.discountRedemption.groupBy({ by: ["codeId"], where: { codeId: { in: codes.map((c) => c.id) }, ...counting }, _count: { _all: true }, _sum: { amount: true } });
+  const usage = await db.discountRedemption.groupBy({ by: ["codeId"], where: { codeId: { in: codes.map((c) => c.id) }, ...COUNTING_REDEMPTIONS }, _count: { _all: true }, _sum: { amount: true } });
   const use = new Map(usage.map((u) => [u.codeId, u]));
   return (
     <Table>

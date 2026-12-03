@@ -685,9 +685,10 @@ model PartnerSubscription {
   createdAt DateTime           @default(now())
   updatedAt DateTime           @updatedAt
 
-  partner PartnerProfile   @relation(fields: [partnerId], references: [id], onDelete: Cascade)
-  plan    SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
-  payment Payment?         @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  partner            PartnerProfile      @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  plan               SubscriptionPlan    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  payment            Payment?            @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  discountRedemption DiscountRedemption?
 
   @@index([partnerId, status])
   @@map("partner_subscriptions")
@@ -1439,7 +1440,7 @@ model DiscountCode {
   maxDiscount  BigInt?
   /// Rials; smallest purchase the code works on.
   minAmount    BigInt    @default(0)
-  /// "SHOP" | "BOOKING" | "TOURNAMENT"
+  /// "SHOP" | "BOOKING" | "TOURNAMENT" | "SUBSCRIPTION"
   scopes       String[]
   startsAt     DateTime?
   endsAt       DateTime?
@@ -1458,21 +1459,23 @@ model DiscountCode {
 
 /// One use of a code. It stops counting once its order / booking / entry is cancelled.
 model DiscountRedemption {
-  id                String   @id @default(cuid())
-  codeId            String
-  userId            String?
-  scope             String   @db.VarChar(12)
-  amount            BigInt
-  orderId           String?  @unique
-  bookingId         String?  @unique
-  tournamentEntryId String?  @unique
-  createdAt         DateTime @default(now())
+  id                    String   @id @default(cuid())
+  codeId                String
+  userId                String?
+  scope                 String   @db.VarChar(12)
+  amount                BigInt
+  orderId               String?  @unique
+  bookingId             String?  @unique
+  tournamentEntryId     String?  @unique
+  partnerSubscriptionId String?  @unique
+  createdAt             DateTime @default(now())
 
-  code            DiscountCode     @relation(fields: [codeId], references: [id], onDelete: Cascade)
-  user            User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
-  order           Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  booking         Booking?         @relation(fields: [bookingId], references: [id], onDelete: SetNull)
-  tournamentEntry TournamentEntry? @relation(fields: [tournamentEntryId], references: [id], onDelete: SetNull)
+  code                DiscountCode         @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  user                User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  order               Order?               @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  booking             Booking?             @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  tournamentEntry     TournamentEntry?     @relation(fields: [tournamentEntryId], references: [id], onDelete: SetNull)
+  partnerSubscription PartnerSubscription? @relation(fields: [partnerSubscriptionId], references: [id], onDelete: SetNull)
 
   @@index([codeId])
   @@index([userId])

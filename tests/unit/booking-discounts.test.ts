@@ -76,6 +76,9 @@ describe("discount codes", () => {
     expect(discountProblem(rule(), ctx())).toBeNull();
     expect(discountProblem(rule({ isActive: false }), ctx())).toMatch("غیرفعال");
     expect(discountProblem(rule({ scopes: ["BOOKING"] }), ctx())).toMatch("فروشگاه");
+    // Partner subscriptions are a separate scope (owner request 2026-12-03).
+    expect(discountProblem(rule(), ctx({ scope: "SUBSCRIPTION" }))).toMatch("اشتراک همکاران");
+    expect(discountProblem(rule({ scopes: ["SUBSCRIPTION"] }), ctx({ scope: "SUBSCRIPTION" }))).toBeNull();
     expect(discountProblem(rule({ endsAt: new Date("2026-11-01") }), ctx())).toMatch("مهلت");
     expect(discountProblem(rule({ startsAt: new Date("2026-12-01") }), ctx())).toMatch("نرسیده");
     expect(discountProblem(rule({ usageLimit: 5 }), ctx({ used: 5 }))).toMatch("ظرفیت");

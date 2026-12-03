@@ -6,7 +6,7 @@ import { DiscountError, previewDiscount } from "@/features/discounts/service";
 
 const schema = z.object({ code: z.string().trim().min(3).max(40), scope: z.enum(DISCOUNT_SCOPES), amountToman: z.number().int().min(0).max(10_000_000_000) });
 
-/** POST { code, scope: "SHOP" | "BOOKING" | "TOURNAMENT", amountToman } → discount (nothing is used up). */
+/** POST { code, scope: "SHOP" | "BOOKING" | "TOURNAMENT" | "SUBSCRIPTION", amountToman } → discount (nothing is used up). */
 export async function POST(request: NextRequest) {
   const auth = await authenticate(request, "discount:read");
   if (auth instanceof Response) return auth;

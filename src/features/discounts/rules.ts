@@ -1,8 +1,8 @@
 /** Discount codes: pure rules (unit-tested). Amounts are Rials (bigint). */
 
-export const DISCOUNT_SCOPES = ["SHOP", "BOOKING", "TOURNAMENT"] as const;
+export const DISCOUNT_SCOPES = ["SHOP", "BOOKING", "TOURNAMENT", "SUBSCRIPTION"] as const;
 export type DiscountScope = (typeof DISCOUNT_SCOPES)[number];
-export const SCOPE_LABELS: Record<DiscountScope, string> = { SHOP: "فروشگاه", BOOKING: "رزرو", TOURNAMENT: "تورنومنت" };
+export const SCOPE_LABELS: Record<DiscountScope, string> = { SHOP: "فروشگاه", BOOKING: "رزرو", TOURNAMENT: "تورنومنت", SUBSCRIPTION: "اشتراک همکاران" };
 
 /** Smallest amount a gateway payment may have after a discount (1,000 Toman). */
 export const MIN_ONLINE_PAYMENT = BigInt(10_000);

@@ -22,7 +22,7 @@ For the owner's other apps (owner request 2026-11-15). Server-to-server only; no
 | POST | `/bookings` | booking:write | body `{ date, shiftId, name, phone, guests?, note?, discountCode? }` → `201` confirmed booking, **paid at the venue** (`source: "API"`); same capacity / closure / discount rules as the website |
 | GET | `/bookings/{code}` | booking:read | e.g. `BK-482130` |
 | PATCH | `/bookings/{code}` | booking:write | `{ status: "COMPLETED" \| "NO_SHOW" \| "CANCELLED" \| "CONFIRMED", reason? }` — allowed changes: CONFIRMED → COMPLETED/NO_SHOW/CANCELLED, AWAITING_PAYMENT → CANCELLED, COMPLETED/NO_SHOW → CONFIRMED. Cancelling a booking paid online marks it for refund in the admin panel. |
-| POST | `/discounts/check` | discount:read | `{ code, scope: "SHOP" \| "BOOKING" \| "TOURNAMENT", amountToman }` → `{ valid, discount }` or `{ valid: false, message }`; nothing is used up |
+| POST | `/discounts/check` | discount:read | `{ code, scope: "SHOP" \| "BOOKING" \| "TOURNAMENT" \| "SUBSCRIPTION", amountToman }` → `{ valid, discount }` or `{ valid: false, message }`; nothing is used up |
 
 ## Example
 

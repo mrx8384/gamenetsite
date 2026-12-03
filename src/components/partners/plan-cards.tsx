@@ -33,7 +33,7 @@ export function PlanCards({ plans, note, canBuy = false }: { plans: VisiblePlan[
             ) : null}
             <div className="mt-auto" />
             {p.purchasable && canBuy ? (
-              <BuyPlanButton planId={p.id} />
+              <BuyPlanButton planId={p.id} planName={p.name} price={p.price} />
             ) : p.purchasable ? (
               <Button asChild className="mt-4" variant="outline">
                 <Link href="/partner"><CreditCard /> خرید از پنل همکار</Link>

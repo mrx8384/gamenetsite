@@ -1,5 +1,12 @@
 # Progress Log
 
+## 2026-12-03 (75) — Discount codes for partner subscriptions (owner request)
+
+- Owner: besides shop / booking / tournament, discount codes should work for partner subscriptions; the admin creates them, and the partner is asked before paying whether they have a code.
+- New scope `SUBSCRIPTION` («اشتراک همکاران») in `src/features/discounts/rules.ts` → a fourth checkbox in Admin → کدهای تخفیف (also accepted by `/api/v1/discounts/check`). `DiscountRedemption.partnerSubscriptionId` (migration `discount_subscriptions`); a use stops counting when its subscription is CANCELLED (e.g. an unpaid attempt replaced or expired) — shared filter `COUNTING_REDEMPTIONS` in `service.ts`, also used by the admin usage column.
+- Partner panel: «خرید و پرداخت آنلاین» now opens a dialog «خرید اشتراک …» with the required question «کد تخفیف دارید؟» (بله، دارم / نه، ندارم); with a code: «اعمال» previews it (`checkDiscountCode`, scope SUBSCRIPTION), then price / discount / amount to pay; «پرداخت و فعال‌سازی». `buySubscription(planId, discountCode)` re-checks the code under a row lock inside the transaction that creates the payment (discounted amount, gateway minimum 1,000 Toman kept) and the redemption. The subscription note keeps «کد تخفیف …» after payment.
+- Verified: `pnpm check` ✓ · `pnpm build` ✓ · browser with the sandbox gateway and `[TEST]` data: admin dialog shows 4 scopes; shop-only code refused («برای اشتراک همکاران قابل استفاده نیست»); 20% code: 500,000 → 400,000 Toman, payment row 400,000; reuse refused while pending and after payment (per-user limit); replacing an unpaid attempt frees the code; fixed code 50,000 off → 450,000; subscriptions activated and queued correctly. Test data removed.
+
 ## 2026-12-03 (74) — Next.js security patch 16.4.2 → 16.4.6 (owner approved)
 
 - `next build` on 16.4.2 stopped with Next's "your version is affected by a known security vulnerability" notice. Upgraded `next` and `eslint-config-next` to the latest 16.4 patch (16.4.6) — patch release only, no code changes needed (16.5 not taken: minor upgrade, not needed for the fix).

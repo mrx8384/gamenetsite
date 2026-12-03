@@ -35,12 +35,15 @@ export async function applySubscriptionPayment(paymentId: string, result: Result
     if (!c.count) return "already_processed" as const;
     // Same lock as manual grants, so two purchases/grants can't overlap their periods.
     await tx.$queryRaw`SELECT id FROM partner_profiles WHERE id = ${sub.partnerId} FOR UPDATE`;
-    const current = await tx.partnerSubscription.findUniqueOrThrow({ where: { id: sub.id }, select: { status: true, plan: { select: { durationDays: true, name: true } } } });
+    const current = await tx.partnerSubscription.findUniqueOrThrow({
+      where: { id: sub.id },
+      select: { status: true, plan: { select: { durationDays: true, name: true } }, discountRedemption: { select: { code: { select: { code: true } } } } },
+    });
     if (current.status === "ACTIVE") return "already_processed" as const;
     const active = await tx.partnerSubscription.findMany({ where: { partnerId: sub.partnerId, status: "ACTIVE" }, select: { status: true, startsAt: true, endsAt: true } });
     const startsAt = nextGrantStart(active);
     const endsAt = new Date(startsAt.getTime() + current.plan.durationDays * 86_400_000);
-    await tx.partnerSubscription.update({ where: { id: sub.id }, data: { status: "ACTIVE", startsAt, endsAt, note: `خرید آنلاین — کد پیگیری ${result.referenceId}`.slice(0, 500) } });
+    await tx.partnerSubscription.update({ where: { id: sub.id }, data: { status: "ACTIVE", startsAt, endsAt, note: `خرید آنلاین — کد پیگیری ${result.referenceId}${current.discountRedemption ? ` — کد تخفیف ${current.discountRedemption.code.code}` : ""}`.slice(0, 500) } });
     return "paid" as const;
   });
   // نرم‌افزار گیم‌نت: تاریخ پایان حساب نرم‌افزار را با اشتراک جدید هماهنگ کن
