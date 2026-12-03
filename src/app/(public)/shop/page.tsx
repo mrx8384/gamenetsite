@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/seo";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Search, ShoppingBag } from "lucide-react";
+import { ChevronDown, CornerDownLeft, Search, ShoppingBag } from "lucide-react";
 import { Container } from "@/components/layout/container";
 import { ProductCard } from "@/components/store/product-card";
 import { ProductGridSkeleton } from "@/components/home/featured-products";
@@ -65,25 +65,72 @@ async function ShopContent({ searchParams }: { searchParams: Promise<SP> }) {
   const [categories, { items, total }] = await Promise.all([getShopCategories(), getShopProducts(filters)]);
   const pages = Math.max(1, Math.ceil(total / SHOP_PAGE_SIZE));
   const roots = categories.filter((c) => !c.parentId);
+  const childrenOf = (id: string) => categories.filter((s) => s.parentId === id);
+  const selected = categories.find((c) => c.slug === filters.category) ?? null;
+  const activeRoot = selected ? (selected.parentId ? (roots.find((r) => r.id === selected.parentId) ?? null) : selected) : null;
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[230px_minmax(0,1fr)]">
       <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
         <p className="mb-3 text-sm font-bold">دسته‌بندی‌ها</p>
-        <ul className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0">
-          <li className="contents lg:block">
+
+        {/* Phone / tablet: main categories in one row, sub-categories of the chosen one in a second row. */}
+        <div className="space-y-2 lg:hidden">
+          <ul className="flex gap-2 overflow-x-auto pb-2">
+            <li>
+              <CategoryLink href={hrefWith(filters, { category: null, page: 1 })} active={!filters.category} label="همهٔ محصولات" />
+            </li>
+            {roots.map((c) => (
+              <li key={c.id}>
+                <CategoryLink
+                  href={hrefWith(filters, { category: c.slug, page: 1 })}
+                  active={filters.category === c.slug || activeRoot?.id === c.id}
+                  label={c.name}
+                  count={c.productCount}
+                  hasSub={childrenOf(c.id).length > 0}
+                />
+              </li>
+            ))}
+          </ul>
+          {activeRoot && childrenOf(activeRoot.id).length > 0 ? (
+            <div className="rounded-xl border border-dashed border-brand-green/50 bg-brand-green/5 p-2">
+              <p className="mb-2 flex items-center gap-1 px-1 text-xs font-semibold text-muted-foreground">
+                <CornerDownLeft className="size-3.5" aria-hidden />
+                زیرمجموعه‌های «{activeRoot.name}»
+              </p>
+              <ul className="flex gap-2 overflow-x-auto pb-1">
+                {childrenOf(activeRoot.id).map((s) => (
+                  <li key={s.id}>
+                    <CategoryLink href={hrefWith(filters, { category: s.slug, page: 1 })} active={filters.category === s.slug} label={s.name} count={s.productCount} sub />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+
+        {/* Desktop: a tree — sub-categories nested under their main category with a guide line. */}
+        <ul className="hidden space-y-1 lg:block">
+          <li>
             <CategoryLink href={hrefWith(filters, { category: null, page: 1 })} active={!filters.category} label="همهٔ محصولات" />
           </li>
-          {roots.map((c) => (
-            <li key={c.id} className="contents lg:block">
-              <CategoryLink href={hrefWith(filters, { category: c.slug, page: 1 })} active={filters.category === c.slug} label={c.name} count={c.productCount} />
-              {categories
-                .filter((s) => s.parentId === c.id)
-                .map((s) => (
-                  <CategoryLink key={s.id} href={hrefWith(filters, { category: s.slug, page: 1 })} active={filters.category === s.slug} label={s.name} count={s.productCount} sub />
-                ))}
-            </li>
-          ))}
+          {roots.map((c) => {
+            const subs = childrenOf(c.id);
+            return (
+              <li key={c.id}>
+                <CategoryLink href={hrefWith(filters, { category: c.slug, page: 1 })} active={filters.category === c.slug} label={c.name} count={c.productCount} hasSub={subs.length > 0} />
+                {subs.length > 0 ? (
+                  <ul aria-label={`زیرمجموعه‌های ${c.name}`} className="ms-4 mt-1 mb-2 space-y-0.5 border-s-2 border-brand-green/40 ps-2">
+                    {subs.map((s) => (
+                      <li key={s.id}>
+                        <CategoryLink href={hrefWith(filters, { category: s.slug, page: 1 })} active={filters.category === s.slug} label={s.name} count={s.productCount} sub />
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       </aside>
 
@@ -154,19 +201,24 @@ async function ShopContent({ searchParams }: { searchParams: Promise<SP> }) {
   );
 }
 
-function CategoryLink({ href, active, label, count, sub }: { href: string; active: boolean; label: string; count?: number; sub?: boolean }) {
+function CategoryLink({ href, active, label, count, sub, hasSub }: { href: string; active: boolean; label: string; count?: number; sub?: boolean; hasSub?: boolean }) {
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex shrink-0 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm whitespace-nowrap transition-colors lg:border-transparent",
-        active ? "border-brand-green bg-brand-green/10 font-semibold lg:border-brand-green/0" : "bg-surface hover:bg-secondary lg:bg-transparent",
-        sub && "lg:ps-7",
+        "flex shrink-0 items-center justify-between gap-3 rounded-lg border px-3 py-2 whitespace-nowrap transition-colors lg:border-transparent",
+        sub ? "text-[13px]" : "text-sm font-semibold",
+        active ? "border-brand-green bg-brand-green/10 font-bold lg:border-brand-green/0" : "bg-surface hover:bg-secondary lg:bg-transparent",
+        sub && !active && "text-foreground/80",
       )}
     >
-      {label}
-      {count !== undefined ? <span className="text-xs text-muted-foreground">{formatNumber(count)}</span> : null}
+      <span className="flex items-center gap-1.5">
+        {sub ? <span className="size-1.5 shrink-0 rounded-full bg-brand-green/70" aria-hidden /> : null}
+        {label}
+        {hasSub ? <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden /> : null}
+      </span>
+      {count !== undefined ? <span className="text-xs font-normal text-muted-foreground">{formatNumber(count)}</span> : null}
     </Link>
   );
 }

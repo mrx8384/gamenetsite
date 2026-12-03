@@ -1,5 +1,11 @@
 # Progress Log
 
+## 2026-12-03 (72) — Shop: sub-categories clearly shown under their main category (owner request)
+
+- Owner: «نوشته دیسک بازی بعد زیر ساده نوشته دیسک بازی استوک؛ میخوام زیرمجموعه معلوم شه». `/shop` category list: on desktop sub-categories sit in a nested list under their main category with a green guide line, a dot and smaller text (main categories bold, with a ▾ when they have subs); on phones the main categories stay in one row and choosing one (or one of its subs) opens a second, framed row «زیرمجموعه‌های «…»». Only `src/app/(public)/shop/page.tsx` changed; no data change.
+- Also: project memory for new chats now lives in `docs/MEMORY.md` and is updated + pushed after every change.
+- Verified: `pnpm check` ✓ (552) · `pnpm build` ✓ · browser check with `[TEST]` categories (desktop + iPhone, no horizontal overflow), test data deleted.
+
 ## 2026-11-16 (71) — 3D world: «فوتبال نشسته» mini-game on the FOOTBALLS table (owner request)
 
 - Owner (screenshot of the FOOTBALLS info panel): «برای این هم یه مینی گیم اوکی کن، بازی فوتبال نشسته است». Synced from
