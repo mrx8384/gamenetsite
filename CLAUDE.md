@@ -62,7 +62,7 @@ Communication with the owner: **Persian**. Code, comments, technical docs: **Eng
 - Server status dashboard (owner request 2026-11-08): **done** — Admin → وضعیت سرور (`/admin/server`): live CPU/RAM/disk/network/processes from `/proc` + per-minute history (`ServerMetric`, sampler started in `src/instrumentation.ts`, 31-day retention in `pnpm maintenance`). PROGRESS 62.
 - GameNet software account for partners (owner request 2026-11-11): **done** — features `GAMENET_APP` / `GAMENET_REMOTE`, `src/features/gamenet-license/` talks to the license server's `/api/v1` with an API key (`GAMENET_LICENSE_API_URL`, `GAMENET_LICENSE_API_KEY`); the site is the source of truth for the end date. PROGRESS 64.
 - Shop category list shows sub-categories nested under their main category (owner request 2026-12-03): **done and live** (owner confirmed) — PROGRESS 72.
-- Game lists from the catalog (owner request 2026-12-03): **done** — customers pick games in `/game-catalog/ps4|ps5` and send them with name, mobile and console; staff (ADMIN + SUPPORT) handle them in Admin → لیست بازی‌ها (`src/features/game-requests/`, models `GameRequest`/`GameRequestItem`, section switch `gameRequests`, texts group `gameRequest`). PROGRESS 73.
+- Game lists from the catalog (owner request 2026-12-03): **done and live** (owner confirmed) — customers pick games in `/game-catalog/ps4|ps5` and send them with name, mobile and console; staff (ADMIN + SUPPORT) handle them in Admin → لیست بازی‌ها (`src/features/game-requests/`, models `GameRequest`/`GameRequestItem`, section switch `gameRequests`, texts group `gameRequest`). PROGRESS 73.
 - Code is on GitHub: `mrx8384/gamenetsite` (branch `main`).
 
 ### Owner decisions (2026-10-22)
