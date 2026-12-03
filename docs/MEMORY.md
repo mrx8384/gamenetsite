@@ -43,8 +43,8 @@ Shop + cart + checkout + orders (Bale wallet gateway, test token so far) · news
 - **3D world «فوتبال نشسته»** mini-game on the FOOTBALLS table (PROGRESS 71), synced from `mrx8384/gameatom`.
 - **Shop sub-categories** (2026-12-03, PROGRESS 72): `/shop` shows sub-categories nested under their main category (desktop tree with guide line; phone: second row after choosing a main category). Owner updated the server and confirmed it works.
 - **Game lists from the catalog «لیست بازی‌ها»** (2026-12-03, PROGRESS 73): customers tap «+» on game covers in `/game-catalog/ps4|ps5`, then «ارسال برای پشتیبان» with required name, family name, mobile, console type (no login needed) → code `G-xxxxx`. Staff (ADMIN + SUPPORT) see cover + name of every game in Admin → لیست بازی‌ها (badge + sound, dashboard card), mark «در حال انجام / انجام شد», internal note, copy list; only ADMIN deletes. On/off in تنظیمات سایت → نمایش بخش‌ها; texts in تنظیمات سایت → «لیست بازی (کاتالوگ)». New DB migration `game_requests` (applied by the normal update command). Owner updated the server and confirmed it works.
-- Note: in the dev environment `next build` sometimes stops once with a Next.js "security vulnerability, upgrade recommended" notice (Next 16.4.2); retrying builds fine. Upgrade not done yet — owner to decide.
-- **Last PROGRESS entry: 73** (next entry = 74).
+- **Next.js security patch** (2026-12-03, PROGRESS 74): upgraded 16.4.2 → 16.4.6 (owner approved); build no longer shows the security notice.
+- **Last PROGRESS entry: 74** (next entry = 75).
 
 ## GameNet software ↔ site (latest work, 2026-11-11)
 - Plan features `GAMENET_APP` («نرم‌افزار مدیریت گیم‌نت») and `GAMENET_REMOTE`; code `src/features/gamenet-license/` (owner's patch). Partner creates the app account with own username/password in the partner panel; end date/remote/status follow the site subscription (after purchase, grant, cancel, approve/suspend, and daily maintenance).

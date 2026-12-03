@@ -85,7 +85,7 @@ Detailed log: `docs/PROGRESS.md`. Plan: `docs/ROADMAP.md`.
 
 | Area | Choice |
 |---|---|
-| Framework | Next.js 16.4 (App Router, Turbopack, **Cache Components on**), React 19.3, TypeScript 5.9 (strict) |
+| Framework | Next.js 16.4 (16.4.6 since PROGRESS 74; App Router, Turbopack, **Cache Components on**), React 19.3, TypeScript 5.9 (strict) |
 | Styling | Tailwind CSS 4.3, shadcn/ui pattern on `radix-ui` 1.8 (RTL via `Direction.Provider`), Lucide icons, Vazirmatn variable font (self-hosted in `src/app/fonts`) |
 | Data | PostgreSQL 16, Prisma 7.10 (`prisma-client` generator → `src/generated/prisma`, `@prisma/adapter-pg`, config in `prisma.config.ts`) |
 | Auth | **Custom database sessions** (per the official Next.js auth guide) instead of Auth.js — see ARCHITECTURE §2. argon2id (`@node-rs/argon2`) |

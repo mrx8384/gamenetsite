@@ -1,5 +1,10 @@
 # Progress Log
 
+## 2026-12-03 (74) — Next.js security patch 16.4.2 → 16.4.6 (owner approved)
+
+- `next build` on 16.4.2 stopped with Next's "your version is affected by a known security vulnerability" notice. Upgraded `next` and `eslint-config-next` to the latest 16.4 patch (16.4.6) — patch release only, no code changes needed (16.5 not taken: minor upgrade, not needed for the fix).
+- Verified: `pnpm check` ✓ (557) · `pnpm build` ✓ twice, no security notice · smoke test `pnpm test:e2e` 84 passed, 0 failed.
+
 ## 2026-12-03 (73) — Game Catalog: customers pick games and send the list to staff («لیست بازی‌ها», owner request)
 
 - Owner: customers choose games in the catalog and send them to the admin/support; sending requires first name, last name, mobile and console type; staff see picture + name of each game in a «لیست بازی» section open to ADMIN and SUPPORT.
