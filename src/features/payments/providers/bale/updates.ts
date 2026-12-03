@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { applyGatewayResult, findPaymentTarget } from "@/features/payments/targets";
 import { handleStaffBaleMessage, type StaffBaleMessage } from "@/features/bale/updates";
+import { separateStaffBot } from "@/features/bale/client";
+import { isGroupChat } from "@/features/bale/logic";
 import { bale } from "./api";
 import { baleProvider } from "./index";
 import { checkPreCheckout, codeFromMessage, invoiceParams } from "./logic";
@@ -89,7 +91,7 @@ export async function handleBaleUpdate(u: BaleUpdate): Promise<void> {
   const m = u.message;
   if (!m) return;
   if (m.successful_payment) return onSuccessfulPayment(m.chat?.id, m.successful_payment);
-  // Staff linking commands first; messages in groups are never answered by the payment bot.
-  if (await handleStaffBaleMessage(m)) return;
+  // Staff linking commands first (only when no separate staff bot is set); the payment bot never answers in groups.
+  if (separateStaffBot() ? isGroupChat(m.chat?.type) : await handleStaffBaleMessage(m)) return;
   if (m.chat?.id !== undefined && typeof m.text === "string") return onMessage(m.chat.id, m.text);
 }

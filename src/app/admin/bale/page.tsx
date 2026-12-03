@@ -5,7 +5,7 @@ import { BaleGroupCard } from "@/components/admin/bale/group-card";
 import { MyBaleCard } from "@/components/admin/bale/my-bale-card";
 import { Alert } from "@/components/ui/alert";
 import { LoadingRows } from "@/components/ui/states";
-import { baleBotConfigured, botUsername } from "@/features/bale/client";
+import { baleBotConfigured, botUsername, separateStaffBot } from "@/features/bale/client";
 import { getBaleNotifySettings } from "@/features/bale/settings";
 import { requireRole } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
@@ -42,7 +42,8 @@ async function Content() {
         <Alert variant="warning" title="ارتباط با ربات بله برقرار نشد">توکن ربات را بررسی کنید یا کمی بعد دوباره صفحه را باز کنید.</Alert>
       ) : bot?.ok ? (
         <p className="text-sm text-muted-foreground">
-          ربات: <span className="ltr font-semibold text-foreground">@{bot.username}</span>
+          ربات کارکنان: <span className="ltr font-semibold text-foreground">@{bot.username}</span>
+          {separateStaffBot() ? " (جدا از ربات پرداخت)" : " (همان ربات پرداخت)"}
         </p>
       ) : null}
 

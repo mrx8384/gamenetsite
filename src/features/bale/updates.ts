@@ -17,11 +17,16 @@ const reply = (chatId: number | string, text: string) => sendBaleText(chatId, te
  * Staff side of the bot: linking a staff member's chat or the notification group.
  * Returns true when the message was for this (or came from a group, which the payment bot must ignore).
  */
-export async function handleStaffBaleMessage(m: StaffBaleMessage): Promise<boolean> {
+export async function handleStaffBaleMessage(m: StaffBaleMessage, opts: { hintInPrivate?: boolean } = {}): Promise<boolean> {
   const chatId = m.chat?.id;
   if (chatId === undefined) return false;
   const cmd = linkCommandFrom(m.text, m.chat?.type);
-  if (!cmd) return isGroupChat(m.chat?.type); // group chatter is never answered
+  if (!cmd) {
+    if (isGroupChat(m.chat?.type)) return true; // group chatter is never answered
+    // Separate staff bot: tell people what it is for (only text messages; nothing else is processed).
+    if (opts.hintInPrivate && typeof m.text === "string") await reply(chatId, "این ربات برای کارکنان اتم گیم کلاب است. برای اتصال، در پنل مدیریت سایت به «ربات بله» بروید و «اتصال حساب بله» را بزنید.");
+    return false;
+  }
 
   const user = await consumeLinkToken(cmd.token, cmd.kind);
   if (!user) {

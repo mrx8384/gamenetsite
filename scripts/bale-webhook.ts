@@ -6,6 +6,10 @@
  *   pnpm bale:webhook info     # only show the status
  *   pnpm bale:webhook delete   # remove the webhook
  *
+ * Separate staff bot (BALE_STAFF_BOT_TOKEN: two-step login codes + staff group), same modes:
+ *
+ *   pnpm bale:webhook staff          (or: staff info / staff delete)
+ *
  * The token is never printed. The secret URL segment matches src/features/payments/providers/bale/api.ts.
  */
 import { createHash } from "node:crypto";
@@ -16,14 +20,20 @@ try {
   /* use real environment */
 }
 
-const token = process.env.BALE_BOT_TOKEN;
+const args = process.argv.slice(2);
+const staff = args[0] === "staff";
+if (staff) args.shift();
+const tokenName = staff ? "BALE_STAFF_BOT_TOKEN" : "BALE_BOT_TOKEN";
+const token = process.env[tokenName];
 const appUrl = (process.env.APP_URL ?? "").replace(/\/+$/, "");
 if (!token || !appUrl) {
-  console.error("BALE_BOT_TOKEN and APP_URL must be set in .env");
+  console.error(`${tokenName} and APP_URL must be set in .env`);
   process.exit(1);
 }
-const secret = createHash("sha256").update(`atom-bale-webhook:${token}`).digest("hex").slice(0, 40);
-const url = `${appUrl}/api/payments/bale/webhook/${secret}`;
+// Must match src/features/payments/providers/bale/api.ts (payment bot) and src/features/bale/client.ts (staff bot).
+const secret = createHash("sha256").update(`${staff ? "atom-bale-staff-webhook" : "atom-bale-webhook"}:${token}`).digest("hex").slice(0, 40);
+const path = staff ? "/api/bale/staff/webhook/" : "/api/payments/bale/webhook/";
+const url = `${appUrl}${path}${secret}`;
 
 async function call(method: string, params: Record<string, unknown> = {}) {
   const res = await fetch(`https://tapi.bale.ai/bot${token}/${method}`, {
@@ -38,15 +48,15 @@ async function call(method: string, params: Record<string, unknown> = {}) {
 }
 
 async function main() {
-  const mode = process.argv[2] ?? "set";
+  const mode = args[0] ?? "set";
   const me = (await call("getMe")) as { username?: string };
-  console.log(`bot: @${me.username}`);
+  console.log(`${staff ? "staff bot" : "payment bot"}: @${me.username}`);
   if (mode === "delete") {
     await call("deleteWebhook");
     console.log("webhook removed");
   } else if (mode === "set") {
     await call("setWebhook", { url });
-    console.log(`webhook set: ${appUrl}/api/payments/bale/webhook/••••`);
+    console.log(`webhook set: ${appUrl}${path}••••`);
   }
   const info = (await call("getWebhookInfo").catch((e: Error) => ({ error: e.message }))) as Record<string, unknown>;
   const { url: current, ...rest } = info;

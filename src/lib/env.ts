@@ -34,6 +34,11 @@ const envSchema = z.object({
   /** «پرداخت با کیف پول بله»: bot token (from @botfather in Bale) and the bot's wallet payment token. */
   BALE_BOT_TOKEN: z.preprocess(emptyToUndefined, z.string().optional()),
   BALE_PROVIDER_TOKEN: z.preprocess(emptyToUndefined, z.string().optional()),
+  /**
+   * Optional second bot for staff: two-step login codes and the staff group (Admin → ربات بله). Empty → the
+   * payment bot (BALE_BOT_TOKEN) does both. Its webhook is registered with `pnpm bale:webhook staff`.
+   */
+  BALE_STAFF_BOT_TOKEN: z.preprocess(emptyToUndefined, z.string().optional()),
   PAYMENT_MERCHANT_ID: z.string().optional(),
   SMS_PROVIDER: z.enum(["log", "smsir"]).default("log"),
   SMS_API_KEY: z.string().optional(),

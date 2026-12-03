@@ -1,5 +1,11 @@
 # Progress Log
 
+## 2026-12-04 (78) — Separate Bale bot for staff (owner request)
+
+- The owner keeps the existing bot for payments only and uses a second bot for two-step login codes and the staff group. New optional `.env` value `BALE_STAFF_BOT_TOKEN`; empty → the payment bot keeps doing both (PROGRESS 77 behaviour).
+- `baleWith(token, …)` / `botUsernameOf(token)` in the Bale API module; `src/features/bale/client.ts` sends with the staff token. Own webhook `/api/bale/staff/webhook/<secret>` (secret derived from the staff token; 404 unless a separate staff bot is set), registered with `pnpm bale:webhook staff` (`staff info` / `staff delete`). With a separate staff bot the payment webhook no longer handles link commands and still ignores groups; the staff bot answers other private messages with a short hint. Admin → ربات بله shows the staff bot's username and whether it is separate.
+- Verified: `pnpm check` ✓ (568) · `pnpm build` ✓ · browser + two fake bots: the link points to the staff bot, `/start` sent to the payment bot is not used for linking, staff bot links the chat, sends the test code and links the group; group command sent to the payment bot ignored; wrong staff webhook secret → 404. Test data removed.
+
 ## 2026-12-04 (77) — Bale bot: two-step login for staff + staff group notifications (owner request)
 
 - **Two-step login (Bale code)** for ADMIN and SUPPORT, set up by each person in Admin → ربات بله (`/admin/bale`): «اتصال حساب بله» opens `https://ble.ir/<bot>?start=u…` (one-time token, 10 min, model `BaleLinkToken`); the bot webhook stores the private chat id on the user (`User.baleChatId`). Then «ارسال کد آزمایشی به بله» + entering it turns the code on (`User.twoFactorBale`), so nobody is locked out by a chat that doesn't receive messages. Off / unlink buttons on the same page; emergency CLI `pnpm admin:2fa-off <mobile|email>` (`scripts/two-factor-off.ts`).

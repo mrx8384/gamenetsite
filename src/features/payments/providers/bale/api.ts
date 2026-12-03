@@ -4,11 +4,16 @@ import { env } from "@/lib/env";
 
 export class BaleApiError extends Error {}
 
-/** Calls the Bale bot API (https://tapi.bale.ai/bot<token>/<method>). Never logs the token. */
-export async function bale<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+/** Calls the payment bot (BALE_BOT_TOKEN). */
+export function bale<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  return baleWith<T>(env.BALE_BOT_TOKEN ?? "", method, params);
+}
+
+/** Calls the Bale bot API (https://tapi.bale.ai/bot<token>/<method>) with a given bot token. Never logs the token. */
+export async function baleWith<T>(token: string, method: string, params: Record<string, unknown> = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`https://tapi.bale.ai/bot${env.BALE_BOT_TOKEN}/${method}`, {
+    res = await fetch(`https://tapi.bale.ai/bot${token}/${method}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(params),
@@ -23,16 +28,20 @@ export async function bale<T>(method: string, params: Record<string, unknown> = 
   return body.result as T;
 }
 
-let usernameCache: { value: string; at: number } | null = null;
+const usernameCache = new Map<string, { value: string; at: number }>();
 
-/** The bot's username for links (getMe, cached for an hour). */
-export async function botUsername(): Promise<string> {
-  if (usernameCache && Date.now() - usernameCache.at < 3_600_000) return usernameCache.value;
-  const me = await bale<{ username?: string }>("getMe");
+/** A bot's username for links (getMe, cached for an hour per token). */
+export async function botUsernameOf(token: string): Promise<string> {
+  const hit = usernameCache.get(token);
+  if (hit && Date.now() - hit.at < 3_600_000) return hit.value;
+  const me = await baleWith<{ username?: string }>(token, "getMe");
   if (!me.username) throw new BaleApiError("Bale getMe returned no username");
-  usernameCache = { value: me.username, at: Date.now() };
+  usernameCache.set(token, { value: me.username, at: Date.now() });
   return me.username;
 }
+
+/** The payment bot's username. */
+export const botUsername = () => botUsernameOf(env.BALE_BOT_TOKEN ?? "");
 
 /** Secret part of the webhook URL, derived from the bot token (nothing extra to configure). */
 export function webhookSecret(): string {
