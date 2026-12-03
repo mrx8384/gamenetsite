@@ -4,6 +4,8 @@ import { env } from "@/lib/env";
 import { sendMail } from "@/lib/notify/mail";
 import { sendTemplateSms } from "@/lib/notify/sms";
 import { getSiteSettings } from "@/features/settings/site";
+import { baleGroupWants, notifyBaleGroup } from "@/features/bale/notify";
+import { supportText } from "@/features/bale/logic";
 import { NOTIFY_THROTTLE_MS, SUPPORT_HISTORY_LIMIT, USER_ONLINE_WINDOW_MS, type ChatMessage } from "./constants";
 
 const MOBILE_RE = /^09\d{9}$/;
@@ -56,14 +58,21 @@ async function claim(conversationId: string, field: "staffNotifiedAt" | "custome
 
 const smsName = (name: string) => name.replace(/\s+/g, " ").trim().slice(0, 20) || "کاربر";
 
-/** SMS to the number set in Admin → تنظیمات سایت → پشتیبانی آنلاین (throttled per conversation). */
-export async function notifyStaff(conversationId: string, userName: string): Promise<void> {
+/**
+ * Staff alert for a new customer message (throttled per conversation): SMS to the number set in Admin →
+ * تنظیمات سایت → پشتیبانی آنلاین, and a post in the Bale staff group (Admin → ربات بله).
+ */
+export async function notifyStaff(conversationId: string, userName: string, body = ""): Promise<void> {
   const { notifyMobile } = await getSiteSettings("support");
   const templateId = env.SMS_SUPPORT_STAFF_TEMPLATE_ID;
-  if (!MOBILE_RE.test(notifyMobile)) return;
-  if (!templateId && env.SMS_PROVIDER !== "log") return;
+  const smsReady = MOBILE_RE.test(notifyMobile) && (!!templateId || env.SMS_PROVIDER === "log");
+  const baleReady = await baleGroupWants("support");
+  if (!smsReady && !baleReady) return;
   if (!(await claim(conversationId, "staffNotifiedAt"))) return;
-  await sendTemplateSms(notifyMobile, templateId ?? 0, [{ name: "NAME", value: smsName(userName) }]);
+  await Promise.all([
+    smsReady ? sendTemplateSms(notifyMobile, templateId ?? 0, [{ name: "NAME", value: smsName(userName) }]) : null,
+    baleReady ? notifyBaleGroup("support", supportText({ name: userName, body, url: `${env.APP_URL.replace(/\/+$/, "")}/admin/support/${conversationId}` })) : null,
+  ]);
 }
 
 /** Tells the customer about a reply by SMS (mobile) or email, only if they are not on the site right now. */

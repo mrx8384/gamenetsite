@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { applyGatewayResult, findPaymentTarget } from "@/features/payments/targets";
+import { handleStaffBaleMessage, type StaffBaleMessage } from "@/features/bale/updates";
 import { bale } from "./api";
 import { baleProvider } from "./index";
 import { checkPreCheckout, codeFromMessage, invoiceParams } from "./logic";
@@ -9,8 +10,8 @@ import { checkPreCheckout, codeFromMessage, invoiceParams } from "./logic";
 /** The parts of a Bale update this gateway reads (everything else is ignored). */
 export interface BaleUpdate {
   update_id?: number;
-  message?: {
-    chat?: { id?: number | string };
+  message?: StaffBaleMessage & {
+    chat?: StaffBaleMessage["chat"];
     text?: string;
     successful_payment?: { currency?: string; total_amount?: number; invoice_payload?: string; telegram_payment_charge_id?: string; provider_payment_charge_id?: string };
   };
@@ -24,7 +25,7 @@ const paymentByCode = (code: string) => findPaymentTarget({ provider_authority: 
 
 /** «/start CODE» (from the site's link) or the pasted code → send the money request for that order. */
 async function onMessage(chatId: number | string, text: string | undefined) {
-  const code = codeFromMessage(text);
+  const code = env.BALE_PROVIDER_TOKEN ? codeFromMessage(text) : null;
   if (!code) {
     await say(chatId, `سلام! برای پرداخت، در سایت ${site()} سفارش، اشتراک یا ثبت‌نام تورنومنت را شروع کنید و در صفحهٔ پرداخت روی «پرداخت در بله» بزنید.`);
     return;
@@ -88,5 +89,7 @@ export async function handleBaleUpdate(u: BaleUpdate): Promise<void> {
   const m = u.message;
   if (!m) return;
   if (m.successful_payment) return onSuccessfulPayment(m.chat?.id, m.successful_payment);
+  // Staff linking commands first; messages in groups are never answered by the payment bot.
+  if (await handleStaffBaleMessage(m)) return;
   if (m.chat?.id !== undefined && typeof m.text === "string") return onMessage(m.chat.id, m.text);
 }

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { burnPasswordCheck, hashPassword, verifyPassword } from "@/lib/auth/password";
-import { createSession, destroyCurrentSession, revokeUserSessions } from "@/lib/auth/session";
+import { createSession, destroyCurrentSession, loginRedirect, revokeUserSessions } from "@/lib/auth/session";
 import { fail, GENERIC_ERROR, isUniqueViolation, ok, RATE_LIMIT_ERROR, zodFieldErrors, type ActionResult } from "@/lib/action-result";
 import { maskIdentifier, parseIdentifier, safeRedirectPath, type Identifier } from "@/lib/identifiers";
 import { rateLimit, resetRateLimit } from "@/lib/rate-limit";
@@ -72,10 +72,10 @@ export async function loginWithPassword(input: unknown): Promise<ActionResult<{ 
   }
   if (!user.isActive) return fail("حساب کاربری شما غیرفعال شده است. با پشتیبانی تماس بگیرید.");
 
-  await createSession(user.id, { ip, userAgent });
+  const login = await createSession(user.id, { ip, userAgent });
   await resetRateLimit(`login:id:${id.value}`);
-  await audit({ actorId: user.id, action: "auth.login", entity: "user", entityId: user.id, ip, meta: { method: "password" } });
-  return ok({ redirectTo: safeRedirectPath(parsed.data.next, "/account") });
+  await audit({ actorId: user.id, action: "auth.login", entity: "user", entityId: user.id, ip, meta: { method: "password", ...(login.secondFactor ? { pendingBaleCode: true } : {}) } });
+  return ok({ redirectTo: loginRedirect(login, safeRedirectPath(parsed.data.next, "/account")) });
 }
 
 // ───────────── Login with one-time code ─────────────
@@ -122,9 +122,9 @@ export async function loginWithCode(input: unknown): Promise<ActionResult<{ redi
     where: { id: user.id },
     data: id.kind === "phone" ? { phoneVerifiedAt: new Date() } : { emailVerifiedAt: new Date() },
   });
-  await createSession(user.id, { ip, userAgent });
-  await audit({ actorId: user.id, action: "auth.login", entity: "user", entityId: user.id, ip, meta: { method: "code" } });
-  return ok({ redirectTo: safeRedirectPath(parsed.data.next, "/account") });
+  const login = await createSession(user.id, { ip, userAgent });
+  await audit({ actorId: user.id, action: "auth.login", entity: "user", entityId: user.id, ip, meta: { method: "code", ...(login.secondFactor ? { pendingBaleCode: true } : {}) } });
+  return ok({ redirectTo: loginRedirect(login, safeRedirectPath(parsed.data.next, "/account")) });
 }
 
 // ───────────── Registration (2 steps: send code → confirm) ─────────────
@@ -228,10 +228,10 @@ export async function resetPassword(input: unknown): Promise<ActionResult<{ redi
     },
   });
   await revokeUserSessions(user.id); // log out everywhere
-  await createSession(user.id, { ip, userAgent });
+  const login = await createSession(user.id, { ip, userAgent });
   await resetRateLimit(`login:id:${id.value}`);
   await audit({ actorId: user.id, action: "auth.password_reset", entity: "user", entityId: user.id, ip });
-  return ok({ redirectTo: "/account" }, "رمز عبور با موفقیت تغییر کرد.");
+  return ok({ redirectTo: loginRedirect(login, "/account") }, "رمز عبور با موفقیت تغییر کرد.");
 }
 
 // ───────────── Logout ─────────────

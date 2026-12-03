@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { audit } from "@/lib/audit";
@@ -11,7 +12,9 @@ import { rateLimit } from "@/lib/rate-limit";
 import { getRequestInfo } from "@/lib/request-info";
 import { deleteUnusedMedia } from "@/features/media/storage";
 import { getSectionVisibility } from "@/features/settings/sections";
-import { newGameRequestCode } from "./constants";
+import { notifyBaleGroup } from "@/features/bale/notify";
+import { gameRequestText } from "@/features/bale/logic";
+import { consoleLabel, newGameRequestCode } from "./constants";
 import { gameRequestSchema, gameRequestStatusSchema, staffNoteSchema } from "./schemas";
 
 /** Public: a visitor sends the games picked in the catalog. Login is optional; name, mobile and console are required. */
@@ -49,6 +52,17 @@ export async function submitGameRequest(input: unknown): Promise<ActionResult<{ 
           items: { create: ordered.map((g, i) => ({ gameId: g.id, name: g.name, platform: g.platform, imageId: g.imageId, position: i })) },
         },
       });
+      // Staff group in Bale (Admin → ربات بله); runs after the response, never fails the customer's request.
+      const text = gameRequestText({
+        code,
+        name: `${contact.firstName} ${contact.lastName}`,
+        phone: contact.phone,
+        console: consoleLabel(contact.console),
+        note,
+        items: ordered,
+        url: `${env.APP_URL.replace(/\/+$/, "")}/admin/game-requests?q=${code}`,
+      });
+      after(() => notifyBaleGroup("gameRequests", text));
       return ok({ code }, "لیست بازی‌های شما برای پشتیبانی ارسال شد.");
     } catch (error) {
       if (isUniqueViolation(error)) continue; // code collision: try another

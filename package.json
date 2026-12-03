@@ -18,6 +18,7 @@
     "db:studio": "prisma studio",
     "postinstall": "node scripts/prisma-generate.mjs",
     "admin:create": "tsx scripts/create-admin.ts",
+    "admin:2fa-off": "tsx scripts/two-factor-off.ts",
     "catalog:import": "tsx --conditions=react-server scripts/import-catalog.ts",
     "maintenance": "tsx --conditions=react-server scripts/maintenance.ts",
     "bale:webhook": "tsx scripts/bale-webhook.ts"

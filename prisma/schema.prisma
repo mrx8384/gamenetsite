@@ -38,10 +38,16 @@ model User {
   /// Bumped on logout-all, password change or role change to invalidate sessions.
   sessionVersion  Int       @default(0)
   lastLoginAt     DateTime?
+  /// Private Bale chat linked from Admin → ربات بله (staff only); receives two-step login codes.
+  baleChatId      String?   @db.VarChar(32)
+  baleLinkedAt    DateTime?
+  /// Two-step login with a code sent to the linked Bale chat (enabled only after a test code was confirmed).
+  twoFactorBale   Boolean   @default(false)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
   sessions               Session[]
+  baleLinkTokens         BaleLinkToken[]
   oauthAccounts          OAuthAccount[]
   addresses              Address[]
   verificationCodes      VerificationCode[]
@@ -87,6 +93,11 @@ model Session {
   lastSeenAt DateTime @default(now())
   ip         String?  @db.VarChar(45)
   userAgent  String?  @db.VarChar(300)
+  /// Password/code step done, waiting for the Bale code (two-step login). Not a valid login until cleared.
+  pendingSecondFactor  Boolean   @default(false)
+  secondFactorCodeHash String?   @db.Char(64)
+  secondFactorAttempts Int       @default(0)
+  secondFactorSentAt   DateTime?
   createdAt  DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -94,6 +105,27 @@ model Session {
   @@index([userId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+enum BaleLinkKind {
+  /// Links a staff member's private Bale chat («/start TOKEN»).
+  USER
+  /// Links the staff notification group («/connect TOKEN» sent in the group).
+  GROUP
+}
+
+/** One-time tokens for linking Bale chats to the site (10-minute lifetime). */
+model BaleLinkToken {
+  tokenHash String       @id @db.Char(64)
+  kind      BaleLinkKind
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("bale_link_tokens")
 }
 
 enum VerificationChannel {

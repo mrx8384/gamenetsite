@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Bot,
   CalendarCheck,
   FolderTree,
   KeyRound,
@@ -61,6 +62,7 @@ export const adminNav: AdminNavItem[] = [
   { href: "/admin/settings", label: "تنظیمات سایت", icon: Settings },
   { href: "/admin/server", label: "وضعیت سرور", icon: Server },
   { href: "/admin/api-keys", label: "کلیدهای API", icon: KeyRound },
+  { href: "/admin/bale", label: "ربات بله", icon: Bot, roles: ["ADMIN", "SUPPORT"] },
 ];
 
 /** Short two-tone chime via Web Audio (no audio file). Browsers allow it after the first click on the page. */

@@ -41,7 +41,8 @@ export function LoginForm() {
 function useFinishLogin() {
   const router = useRouter();
   return (redirectTo: string) => {
-    toast.success("خوش آمدید!");
+    if (redirectTo.startsWith("/login/two-factor")) toast.info("کد ورود به بله شما فرستاده شد.");
+    else toast.success("خوش آمدید!");
     goAfterAuth(router, redirectTo);
   };
 }

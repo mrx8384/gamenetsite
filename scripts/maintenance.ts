@@ -34,6 +34,7 @@ async function main() {
   };
 
   await count("expiredSessions", async () => (await db.session.deleteMany({ where: { expiresAt: { lt: now } } })).count, () => db.session.count({ where: { expiresAt: { lt: now } } }));
+  await count("expiredBaleLinkTokens", async () => (await db.baleLinkToken.deleteMany({ where: { expiresAt: { lt: now } } })).count, () => db.baleLinkToken.count({ where: { expiresAt: { lt: now } } }));
   // Keep codes for a day after expiry (useful when investigating abuse), then delete.
   const codeCutoff = new Date(now.getTime() - DAY);
   await count("oldVerificationCodes", async () => (await db.verificationCode.deleteMany({ where: { expiresAt: { lt: codeCutoff } } })).count, () => db.verificationCode.count({ where: { expiresAt: { lt: codeCutoff } } }));

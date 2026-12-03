@@ -61,7 +61,7 @@ export async function sendSupportMessage(body: unknown): Promise<ActionResult<Ch
   });
 
   const userName = s.user.name;
-  after(() => safely(() => notifyStaff(message.conversationId, userName), "notify staff"));
+  after(() => safely(() => notifyStaff(message.conversationId, userName, parsed.data), "notify staff"));
   return ok(toChat(message, null));
 }
 

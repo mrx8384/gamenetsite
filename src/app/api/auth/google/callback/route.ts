@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { connection, NextResponse, type NextRequest } from "next/server";
 import { exchangeGoogleCode, GOOGLE_FLOW_COOKIE, GOOGLE_FLOW_PATH, googleEnabled, resolveGoogleUser } from "@/features/auth/google";
 import { audit } from "@/lib/audit";
-import { createSession } from "@/lib/auth/session";
+import { createSession, loginRedirect } from "@/lib/auth/session";
 import { env } from "@/lib/env";
 import { safeRedirectPath } from "@/lib/identifiers";
 import { rateLimit } from "@/lib/rate-limit";
@@ -54,16 +54,16 @@ export async function GET(req: NextRequest) {
   }
   if (!account.isActive) return fail("google_inactive");
 
-  await createSession(account.userId, { ip, userAgent });
+  const login = await createSession(account.userId, { ip, userAgent });
   await audit({
     actorId: account.userId,
     action: account.created ? "auth.register" : "auth.login",
     entity: "user",
     entityId: account.userId,
     ip,
-    meta: { method: "google", ...(account.linked ? { linkedExistingEmail: true } : {}) },
+    meta: { method: "google", ...(account.linked ? { linkedExistingEmail: true } : {}), ...(login.secondFactor ? { pendingBaleCode: true } : {}) },
   });
-  const res = NextResponse.redirect(`${base}${safeRedirectPath(flow.next, "/account")}`);
+  const res = NextResponse.redirect(`${base}${loginRedirect(login, safeRedirectPath(flow.next, "/account"))}`);
   res.cookies.set(GOOGLE_FLOW_COOKIE, "", { path: GOOGLE_FLOW_PATH, maxAge: 0 });
   res.headers.set("Cache-Control", "no-store");
   return res;

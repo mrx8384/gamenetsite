@@ -65,6 +65,7 @@ Communication with the owner: **Persian**. Code, comments, technical docs: **Eng
 - Game lists from the catalog (owner request 2026-12-03): **done and live** (owner confirmed) — customers pick games in `/game-catalog/ps4|ps5` and send them with name, mobile and console; staff (ADMIN + SUPPORT) handle them in Admin → لیست بازی‌ها (`src/features/game-requests/`, models `GameRequest`/`GameRequestItem`, section switch `gameRequests`, texts group `gameRequest`). PROGRESS 73.
 - Discount codes for partner subscriptions (owner request 2026-12-03): **done** — scope `SUBSCRIPTION`, partner is asked «کد تخفیف دارید؟» before paying (`buy-plan-button.tsx`, `buySubscription(planId, discountCode)`). PROGRESS 75. Live (owner updated the server).
 - Tournament payments per organizer with per-tournament detail, and «نمایش در سایت بعد از پایان» (`Tournament.publicDaysAfterEnd`, `hiddenFromPublic()` — new public tournament reads must apply it) (owner request 2026-12-03): **done and live** (owner confirmed) — PROGRESS 76.
+- Bale bot two-step login for staff (ADMIN/SUPPORT) + staff group notifications for game lists and support (owner request 2026-12-04): **done** — Admin → ربات بله (`/admin/bale`), `src/features/bale/`, `/login/two-factor`, emergency `pnpm admin:2fa-off`. PROGRESS 77.
 - Code is on GitHub: `mrx8384/gamenetsite` (branch `main`).
 
 ### Owner decisions (2026-10-22)
@@ -208,9 +209,10 @@ See `docs/ROADMAP.md` (Phases 3–12).
 
 - Do **not** rewrite or delete the existing Game Catalog or its data without explicit approval. Never edit files in `services/game-catalog/`. Never write to an imported `catalog.db`; open it read-only.
 - Never create default admin accounts or passwords; use `pnpm admin:create`.
-- Authorization: every admin page/action calls `requireRole`/`assertRole` itself — the admin layout and `proxy.ts` are not security boundaries. The admin layout also admits `SUPPORT`, so **new admin pages must require `["ADMIN"]` explicitly** (only support pages and `/admin/game-requests` allow `SUPPORT`).
+- Authorization: every admin page/action calls `requireRole`/`assertRole` itself — the admin layout and `proxy.ts` are not security boundaries. The admin layout also admits `SUPPORT`, so **new admin pages must require `["ADMIN"]` explicitly** (only support pages, `/admin/game-requests` and the personal part of `/admin/bale` allow `SUPPORT`).
 - Do **not** reverse-proxy the original catalog to the public internet (its admin is protected only by a localhost check).
 - Do **not** modify the ATOM GAME CLUB logo.
+- Logins: every new sign-in path must go through `createSession()` and redirect with `loginRedirect()` (staff with the Bale code get a pending session; `validateSession()` ignores pending sessions). The Bale webhook answers group chats only for link commands.
 - Bookings change only through `src/features/booking/service.ts` (shift row lock); discount codes (scopes SHOP / BOOKING / TOURNAMENT / SUBSCRIPTION) are applied only with `lockDiscount` + `recordRedemption` inside the purchase transaction (`src/features/discounts/service.ts`). The public API (`/api/v1`) authenticates with `authenticate(request, scope)` from `src/features/api/auth.ts`; never expose customer data without a scope check.
 - Gateways: register new ones in `src/features/payments/index.ts` (REGISTRY + credentials in `.env`); the admin picks the active one. Verify payments with the gateway stored on the payment (`getPaymentProviderByKey(payment.provider)`), never with the active one.
 - Real provider tokens only in `.env` (Bale wallet supplied 2026-11-04). Every payment (order, subscription, tournament entry) goes through `src/features/payments/targets.ts` (`findPaymentTarget`, `applyGatewayResult`, `openGatewayPayment`); a new payable thing needs a relation on `Payment` and a branch there. With a test token only admins may pay (`paymentBlockedForTestMode`).

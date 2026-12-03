@@ -11,7 +11,8 @@ export const metadata: Metadata = { title: { default: "پنل مدیریت", tem
 
 /**
  * The panel opens for ADMIN and SUPPORT. Every page and action still checks its own role:
- * SUPPORT staff can only use the support inbox and the game lists (all other pages require ADMIN).
+ * SUPPORT staff can only use the support inbox, the game lists and their own Bale login on /admin/bale
+ * (all other pages require ADMIN).
  */
 async function AdminGate({ children }: { children: React.ReactNode }) {
   const user = await requireRole(["ADMIN", "SUPPORT"], "/admin");
