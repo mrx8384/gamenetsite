@@ -95,3 +95,27 @@ export function reserveOpen(t: { reserveEnabled: boolean; entryFee: bigint | str
   if (t.status === "IN_PROGRESS") return true;
   return t.status === "REGISTRATION" && t.maxParticipants !== null && participantCount >= t.maxParticipants;
 }
+
+/** How long a completed tournament stays on the public site (owner request 2026-12-03). null = always. */
+export const PUBLIC_AFTER_END_OPTIONS: { value: number | null; label: string }[] = [
+  { value: null, label: "همیشه در سایت بماند" },
+  { value: 0, label: "بلافاصله بعد از پایان مخفی شود" },
+  { value: 1, label: "۱ روز بعد از پایان" },
+  { value: 3, label: "۳ روز بعد از پایان" },
+  { value: 7, label: "۱ هفته بعد از پایان" },
+  { value: 14, label: "۲ هفته بعد از پایان" },
+  { value: 30, label: "۱ ماه بعد از پایان" },
+  { value: 90, label: "۳ ماه بعد از پایان" },
+];
+export const PUBLIC_AFTER_END_MAX_DAYS = 365;
+
+/** When a completed tournament leaves the public site, or null if it stays (not completed / no limit). */
+export function publicHideAt(t: { status: string; completedAt: Date | null; publicDaysAfterEnd: number | null }): Date | null {
+  if (t.status !== "COMPLETED" || !t.completedAt || t.publicDaysAfterEnd === null) return null;
+  return new Date(t.completedAt.getTime() + t.publicDaysAfterEnd * 86_400_000);
+}
+
+export function hiddenFromPublic(t: { status: string; completedAt: Date | null; publicDaysAfterEnd: number | null }, now: Date): boolean {
+  const at = publicHideAt(t);
+  return at !== null && at <= now;
+}

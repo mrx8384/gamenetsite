@@ -1,5 +1,11 @@
 # Progress Log
 
+## 2026-12-03 (76) — Tournament payments per organizer + how long finished tournaments stay on the site (owner request)
+
+- **Payments per organizer** (Admin → تورنومنت‌ها → پرداخت‌ها): «جمع برای هر برگزارکننده» now also shows the number of tournaments; clicking an organizer (e.g. اتم گیم کلاب) opens «ریز پرداخت‌های …» (`?organizer=<key>`): one block per tournament (link, status, start date — or completion/first payment date —, count and subtotal) with its payments (player, account, amount, paid time, gateway reference). Totals are now computed from all real paid entries, not only the latest 300 listed.
+- **«نمایش در سایت بعد از پایان»**: `Tournament.publicDaysAfterEnd` (migration `tournament_public_days`; null = always). Organizer card on the manage page (admin and partner, owner rights, published tournaments): always / right after the end / 1, 3, 7, 14, 30, 90 days, with the current state («تا … در سایت نمایش داده می‌شود» / «از سایت برداشته شده است»). Pure `publicHideAt` / `hiddenFromPublic` (`constants.ts`, unit-tested) filter the public list, the tournament page (and live/embed, which use the same query → 404), and the sitemap. Admin and partner lists keep the tournament with an «مخفی از سایت» badge; results and payments stay in the panels.
+- Verified: `pnpm check` ✓ (561) · `pnpm build` ✓ · browser with `[TEST]` data: organizer table (اتم: 2 tournaments / 3 payments; partner: 1 / 1), detail per tournament with dates and subtotals; partner set «بلافاصله بعد از پایان مخفی شود» → gone from /tournaments, page 404, badge in partner and admin lists, other tournaments still shown. Test data removed.
+
 ## 2026-12-03 (75) — Discount codes for partner subscriptions (owner request)
 
 - Owner: besides shop / booking / tournament, discount codes should work for partner subscriptions; the admin creates them, and the partner is asked before paying whether they have a code.

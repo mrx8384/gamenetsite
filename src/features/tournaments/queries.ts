@@ -4,7 +4,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { readAnswers, readSignupQuestions } from "./schemas";
 import { db } from "@/lib/db";
 import { CACHE_TAGS } from "@/lib/cache-tags";
-import type { GRAND_FINAL_MODES, TIEBREAKS, TournamentFormatKey, TournamentStatusKey } from "./constants";
+import { hiddenFromPublic, type GRAND_FINAL_MODES, type TIEBREAKS, type TournamentFormatKey, type TournamentStatusKey } from "./constants";
 
 const include = {
   organizer: { select: { role: true, name: true, partnerProfile: { select: { businessName: true } } } },
@@ -65,6 +65,9 @@ export interface TournamentView {
   /** Paid reserves waiting. */
   reserveCount: number;
   liveNotice: string | null;
+  /** Days a completed tournament stays on the public site (null = always). */
+  publicDaysAfterEnd: number | null;
+  completedAt: string | null;
   /** Check-in opens this many minutes before the start (null = no check-in). */
   checkInMinutes: number | null;
   organizerId: string | null;
@@ -115,6 +118,8 @@ function toView(t: Row): TournamentView {
     reserveEnabled: t.reserveEnabled,
     reserveCount: t.entries.length,
     liveNotice: t.liveNotice,
+    publicDaysAfterEnd: t.publicDaysAfterEnd,
+    completedAt: t.completedAt?.toISOString() ?? null,
     checkInMinutes: t.checkInMinutes,
     organizerId: t.organizerId,
     organizerName,
@@ -142,7 +147,7 @@ export interface TournamentCard {
   prize: string | null;
 }
 
-/** Public list (published tournaments only). */
+/** Public list (published tournaments only; completed ones leave after the organizer's «نمایش بعد از پایان»). */
 export async function getPublicTournaments(): Promise<TournamentCard[]> {
   "use cache";
   cacheLife("minutes");
@@ -153,7 +158,8 @@ export async function getPublicTournaments(): Promise<TournamentCard[]> {
     take: 200,
     include: { organizer: include.organizer, _count: { select: { participants: true } } },
   });
-  return rows.map((t) => ({
+  const now = new Date();
+  return rows.filter((t) => !hiddenFromPublic(t, now)).map((t) => ({
     id: t.id,
     slug: t.slug,
     name: t.name,
@@ -177,7 +183,7 @@ export async function getPublicTournament(slug: string): Promise<TournamentView 
   cacheLife("minutes");
   cacheTag(CACHE_TAGS.tournaments);
   const t = await db.tournament.findFirst({ where: { slug, status: { in: [...PUBLIC_STATUSES, "CANCELLED"] } }, include });
-  return t ? toView(t) : null;
+  return t && !hiddenFromPublic(t, new Date()) ? toView(t) : null;
 }
 
 /** Organizer view (not cached; permission is checked by the caller). */

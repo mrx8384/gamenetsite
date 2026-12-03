@@ -854,6 +854,8 @@ model Tournament {
   organizerId           String?
   startedAt             DateTime?
   completedAt           DateTime?
+  /// Days a completed tournament stays on the public site (null = always). Admin/partner panels keep it.
+  publicDaysAfterEnd    Int?
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
 

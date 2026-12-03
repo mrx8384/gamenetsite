@@ -12,10 +12,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/states";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { FORMAT_LABELS, STATUS_BADGE, STATUS_LABELS } from "@/features/tournaments/constants";
+import { FORMAT_LABELS, hiddenFromPublic, publicHideAt, STATUS_BADGE, STATUS_LABELS } from "@/features/tournaments/constants";
 import { tournamentRole } from "@/features/tournaments/permissions";
 import { env } from "@/lib/env";
-import { CoOrganizersCard, LiveCard, ReserveCard, ShareCard, WaitlistCard } from "@/components/tournaments/manage/community";
+import { CoOrganizersCard, LiveCard, PublicVisibilityCard, ReserveCard, ShareCard, WaitlistCard } from "@/components/tournaments/manage/community";
 import { isoToTehranInput } from "@/features/tournaments/time";
 import { getManagedTournaments, getTournamentForManage, getTournamentPrivate, type TournamentView } from "@/features/tournaments/queries";
 import { formatDateTime, formatNumber } from "@/lib/format";
@@ -24,6 +24,7 @@ type Actor = { id: string; role: "ADMIN" | "USER" | "PARTNER" | "SUPPORT" };
 
 export async function ManagedTournamentList({ user, basePath, canCreate }: { user: Actor; basePath: string; canCreate: boolean }) {
   const list = await getManagedTournaments(user);
+  const now = new Date();
   return (
     <div className="space-y-4">
       {canCreate ? (
@@ -50,7 +51,12 @@ export async function ManagedTournamentList({ user, basePath, canCreate }: { use
                 <TableCell className="text-sm">{FORMAT_LABELS[t.format]}</TableCell>
                 <TableCell>{formatNumber(t._count.participants)}{t.maxParticipants ? ` / ${formatNumber(t.maxParticipants)}` : ""}</TableCell>
                 <TableCell className="whitespace-nowrap text-sm">{t.startsAt ? formatDateTime(t.startsAt) : "—"}</TableCell>
-                <TableCell><Badge variant={STATUS_BADGE[t.status]}>{STATUS_LABELS[t.status]}</Badge></TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap gap-1">
+                    <Badge variant={STATUS_BADGE[t.status]}>{STATUS_LABELS[t.status]}</Badge>
+                    {hiddenFromPublic(t, now) ? <Badge variant="outline">مخفی از سایت</Badge> : null}
+                  </div>
+                </TableCell>
                 {user.role === "ADMIN" ? <TableCell className="text-sm">{t.organizer?.role === "PARTNER" ? (t.organizer.partnerProfile?.businessName ?? t.organizer.name) : "اتم"}</TableCell> : null}
               </TableRow>
             ))}
@@ -155,6 +161,7 @@ export async function ManageTournament({ id, user, basePath }: { id: string; use
           {t.reserveEnabled || priv.reserves.length ? (
             <ReserveCard reserves={priv.reserves} participants={t.participants.map((p) => ({ id: p.id, name: p.name }))} canAdmit={editable && (!t.maxParticipants || t.participants.length < t.maxParticipants)} enabled={t.reserveEnabled} />
           ) : null}
+          {owner && t.status !== "DRAFT" && t.status !== "CANCELLED" ? <PublicVisibilityCard tournamentId={t.id} days={t.publicDaysAfterEnd} status={t.status} hideAt={publicHideAt(visRow(t))?.toISOString() ?? null} hidden={hiddenFromPublic(visRow(t), new Date())} /> : null}
           {owner ? <CoOrganizersCard tournamentId={t.id} list={priv.coOrganizers} /> : null}
           <ShareCard tournamentId={t.id} slug={t.slug} published={t.status !== "DRAFT"} origin={env.APP_URL.replace(/\/$/, "")} />
         </div>
@@ -162,3 +169,5 @@ export async function ManageTournament({ id, user, basePath }: { id: string; use
     </div>
   );
 }
+
+const visRow = (t: Pick<TournamentView, "status" | "completedAt" | "publicDaysAfterEnd">) => ({ status: t.status, completedAt: t.completedAt ? new Date(t.completedAt) : null, publicDaysAfterEnd: t.publicDaysAfterEnd });

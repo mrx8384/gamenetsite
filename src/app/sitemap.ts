@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { getSectionVisibility } from "@/features/settings/sections";
 import { visibleLinks } from "@/features/settings/sections-schema";
+import { hiddenFromPublic } from "@/features/tournaments/constants";
 
 /** Public pages + active products + published news + public tournaments. Rendered per request (no DB needed at build). */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -13,7 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [products, posts, tournaments] = await Promise.all([
     show.shop ? db.product.findMany({ where: { status: "ACTIVE" }, select: { slug: true, updatedAt: true }, orderBy: { updatedAt: "desc" }, take: 5000 }) : [],
     show.news ? db.newsPost.findMany({ where: { status: "PUBLISHED", publishedAt: { lte: new Date() } }, select: { slug: true, updatedAt: true }, orderBy: { publishedAt: "desc" }, take: 5000 }) : [],
-    show.tournaments ? db.tournament.findMany({ where: { status: { in: ["REGISTRATION", "IN_PROGRESS", "COMPLETED"] } }, select: { slug: true, updatedAt: true }, orderBy: { updatedAt: "desc" }, take: 2000 }) : [],
+    show.tournaments ? db.tournament.findMany({ where: { status: { in: ["REGISTRATION", "IN_PROGRESS", "COMPLETED"] } }, select: { slug: true, updatedAt: true, status: true, completedAt: true, publicDaysAfterEnd: true }, orderBy: { updatedAt: "desc" }, take: 2000 }) : [],
   ]);
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${base}/`, changeFrequency: "daily", priority: 1 },
@@ -37,6 +38,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...visibleStatic,
     ...products.map((p) => ({ url: `${base}/shop/${encodeURIComponent(p.slug)}`, lastModified: p.updatedAt, changeFrequency: "weekly" as const, priority: 0.7 })),
     ...posts.map((p) => ({ url: `${base}/news/${encodeURIComponent(p.slug)}`, lastModified: p.updatedAt, changeFrequency: "monthly" as const, priority: 0.6 })),
-    ...tournaments.map((t) => ({ url: `${base}/tournaments/${encodeURIComponent(t.slug)}`, lastModified: t.updatedAt, changeFrequency: "daily" as const, priority: 0.6 })),
+    ...tournaments.filter((t) => !hiddenFromPublic(t, new Date())).map((t) => ({ url: `${base}/tournaments/${encodeURIComponent(t.slug)}`, lastModified: t.updatedAt, changeFrequency: "daily" as const, priority: 0.6 })),
   ];
 }

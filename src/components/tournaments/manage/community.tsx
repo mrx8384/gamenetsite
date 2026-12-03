@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Code2, Copy, Download, Pencil, Trash2, UserPlus, X } from "lucide-react";
+import { Code2, Copy, Download, Eye, EyeOff, Pencil, Trash2, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,7 +11,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { addCoOrganizer, removeCoOrganizer, removeFromWaitlist, updateParticipant } from "@/features/tournaments/community-actions";
-import { admitReserve, replaceWithReserve, setLiveNotice } from "@/features/tournaments/actions";
+import { admitReserve, replaceWithReserve, setLiveNotice, setPublicDaysAfterEnd } from "@/features/tournaments/actions";
+import { PUBLIC_AFTER_END_OPTIONS } from "@/features/tournaments/constants";
+import { NativeSelect } from "@/components/ui/native-select";
+import { formatDateTime } from "@/lib/format";
 import type { TournamentPrivate } from "@/features/tournaments/queries";
 import type { ActionResult } from "@/lib/action-result";
 
@@ -275,6 +278,40 @@ export function LiveCard({ tournamentId, url, notice }: { tournamentId: string; 
           <Textarea id="live-notice" rows={2} maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="مثلاً: بازی‌های گروه A تمام شد؛ مرحلهٔ حذفی ساعت ۱۸ شروع می‌شود." />
           <Button type="submit" size="sm" variant="outline" className="justify-self-start" loading={pending}>ذخیرهٔ اطلاعیه</Button>
         </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * «نمایش در سایت بعد از پایان»: a completed tournament leaves the public tournaments section after this
+ * many days; admin and partner panels always keep it.
+ */
+export function PublicVisibilityCard({ tournamentId, days, status, hideAt, hidden }: { tournamentId: string; days: number | null; status: string; hideAt: string | null; hidden: boolean }) {
+  const { pending, run } = useRun();
+  const known = PUBLIC_AFTER_END_OPTIONS.some((o) => o.value === days);
+  const [value, setValue] = React.useState(days === null ? "" : String(days));
+  return (
+    <Card>
+      <CardHeader><CardTitle className="flex items-center gap-2 text-base">{hidden ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />} نمایش در سایت بعد از پایان</CardTitle></CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-xs leading-6 text-muted-foreground">بعد از پایان تورنومنت، تا چه مدت در بخش تورنومنت‌های سایت دیده شود؟ بعد از آن از سایت برداشته می‌شود ولی در همین پنل (و پنل مدیریت) با همهٔ نتایج و پرداخت‌ها باقی می‌ماند.</p>
+        <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); run(() => setPublicDaysAfterEnd(tournamentId, value === "" ? null : Number(value))); }}>
+          <NativeSelect value={value} onChange={(e) => setValue(e.target.value)} aria-label="مدت نمایش بعد از پایان" className="min-w-0 flex-1">
+            {PUBLIC_AFTER_END_OPTIONS.map((o) => <option key={String(o.value)} value={o.value === null ? "" : String(o.value)}>{o.label}</option>)}
+            {!known && days !== null ? <option value={String(days)}>{days.toLocaleString("fa-IR")} روز بعد از پایان</option> : null}
+          </NativeSelect>
+          <Button type="submit" size="sm" variant="outline" loading={pending} disabled={value === (days === null ? "" : String(days))}>ذخیره</Button>
+        </form>
+        {status === "COMPLETED" ? (
+          hidden ? (
+            <p className="rounded-lg bg-secondary/60 px-3 py-2 text-sm">از سایت برداشته شده است (فقط در پنل دیده می‌شود).</p>
+          ) : hideAt ? (
+            <p className="rounded-lg bg-secondary/60 px-3 py-2 text-sm">تا {formatDateTime(new Date(hideAt))} در سایت نمایش داده می‌شود.</p>
+          ) : (
+            <p className="rounded-lg bg-secondary/60 px-3 py-2 text-sm">در سایت نمایش داده می‌شود.</p>
+          )
+        ) : null}
       </CardContent>
     </Card>
   );

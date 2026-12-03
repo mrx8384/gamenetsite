@@ -12,7 +12,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { getRequestInfo } from "@/lib/request-info";
 import { slugify } from "@/lib/text";
 import { BULK_MAX_LINES, parseBulkNames, participantKey } from "./bulk";
-import { checkInOpen, registrationPhase, reserveOpen, RESERVED_SLUGS } from "./constants";
+import { checkInOpen, PUBLIC_AFTER_END_MAX_DAYS, registrationPhase, reserveOpen, RESERVED_SLUGS } from "./constants";
 import { formatDateTime } from "@/lib/format";
 import { canCreateTournament, manageableTournament } from "./permissions";
 import { matchDetailsSchema, participantNameSchema, readSignupQuestions, scoreSchema, signupSchema, tournamentSchema } from "./schemas";
@@ -800,6 +800,17 @@ export async function admitReserve(entryId: unknown): Promise<ActionResult<undef
 }
 
 /** Organizer: short notice shown on the live page (empty clears it). */
+/** How long the tournament stays on the public site after it ends (null = always). Panels always keep it. */
+export async function setPublicDaysAfterEnd(tournamentId: unknown, days: unknown): Promise<ActionResult<undefined>> {
+  const user = await actor();
+  if (!user || typeof tournamentId !== "string" || !(await manageableTournament(user, tournamentId, "owner"))) return fail(DENIED);
+  const value = days === null || days === "" ? null : Number(days);
+  if (value !== null && (!Number.isInteger(value) || value < 0 || value > PUBLIC_AFTER_END_MAX_DAYS)) return fail(`عدد روز باید بین ۰ و ${PUBLIC_AFTER_END_MAX_DAYS.toLocaleString("fa-IR")} باشد.`);
+  await db.tournament.update({ where: { id: tournamentId }, data: { publicDaysAfterEnd: value } });
+  changed(user.id, "public_days_after_end", tournamentId, { days: value });
+  return ok(undefined, value === null ? "تورنومنت بعد از پایان همیشه در سایت می‌ماند." : "مدت نمایش بعد از پایان ذخیره شد.");
+}
+
 export async function setLiveNotice(tournamentId: unknown, text: unknown): Promise<ActionResult<undefined>> {
   const user = await actor();
   if (!user || typeof tournamentId !== "string" || typeof text !== "string" || !(await manageableTournament(user, tournamentId))) return fail(DENIED);
