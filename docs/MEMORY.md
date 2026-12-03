@@ -1,0 +1,46 @@
+# MEMORY — ATOM GAME CLUB (www.atomgclub.ir)
+
+> این فایل را اول یک چت جدید بفرستید و بگویید: «این حافظهٔ پروژه است؛ همین روال را ادامه بده.»
+> (Paste this file at the start of a new chat. Written for an AI assistant; details live in the repo's CLAUDE.md and docs/PROGRESS.md.)
+> No passwords, keys or tokens are in this file — they live only in the server's `.env`.
+
+## Who / how to work
+- Owner: Persian-speaking owner of ATOM GAME CLUB (gaming club + shop). **Talk to the owner in Persian**, simple and short; code, comments, commits and docs in **English**.
+- The owner is not a developer: give copy-paste commands for the server, explain results plainly, never ask them to paste secrets in chat (keys go only in the server `.env`).
+- After every change: typecheck + lint + unit tests (`pnpm check`), `pnpm build`, a real browser check with `[TEST]` data (then delete it), update `docs/PROGRESS.md` (next number after the last entry) and `CLAUDE.md`, commit, **push to `main`**, then give the update command below.
+- Never claim something works unless it was verified.
+- **This memory file lives in the repo at `docs/MEMORY.md`.** After every change (to the project or to this memory), update `docs/MEMORY.md` too and push it to GitHub (`main`) in the same commit — owner request 2026-12-03. The owner downloads the latest copy from https://github.com/mrx8384/gamenetsite/blob/main/docs/MEMORY.md for a new chat.
+
+## Repositories
+- Site: **`mrx8384/gamenetsite`** (public), branch `main`, push directly to `main`. Read `CLAUDE.md` first — it is the full project memory (stack, conventions, restrictions, every feature).
+- GameNet manager app + license server: **`mrx-1132/game-net`** (private, different GitHub account). License server = `server/index.mjs`; a newer version with `/api/v1` + API keys (`gnk_…`) was built in another chat — check it is pushed.
+- 3D world source: `mrx8384/gameatom` (copy `src/atom-world/` into the site, except `server/adminAuth.ts`).
+- Push problems seen before: GitHub 403 on push = the connected GitHub account lacks write access → owner fixes at https://claude.ai/connect-github (connect `mrx8384`, or add `mrx-1132` as collaborator).
+
+## Server / deployment
+- Live: https://www.atomgclub.ir (Iranian Ubuntu server, ArvanCloud CDN; `APP_URL` must be the `www` origin).
+- App dir `/srv/atom/app`, settings file **`/srv/atom/app/.env`**, uploads `/srv/atom/uploads`, backups `/var/backups/atom`, systemd service `atom` (port 3000 behind nginx), PostgreSQL 16 db `atom`, user `atom`.
+- **Update command** (owner runs as root):
+  ```
+  cd /root && curl -fsSL https://raw.githubusercontent.com/mrx8384/gamenetsite/main/scripts/install-server.sh -o install.sh && nohup bash install.sh > /root/update.log 2>&1 &
+  ```
+  then `tail -f /root/update.log`. It pulls `main`, backs up, migrates, builds (keeps the previous build if it fails), restarts.
+- Edit settings: `nano /srv/atom/app/.env` → `systemctl restart atom` → check `systemctl status atom --no-pager | head -5`; errors: `journalctl -u atom -n 40 --no-pager`.
+- Cron (user atom): 03:30 `pnpm maintenance --media`, 04:00 backup (14 days).
+
+## Stack (short)
+Next.js 16 (App Router, Cache Components), React 19, TypeScript strict, Tailwind 4, Prisma 7 + PostgreSQL 16, custom DB sessions, Zod 4, Vitest, Playwright for browser checks. Persian RTL UI, Jalali dates, money in Rial (BigInt) shown in Toman. No external CDNs (Iranian hosting).
+
+## Main features (all done; details in CLAUDE.md / PROGRESS)
+Shop + cart + checkout + orders (Bale wallet gateway, test token so far) · news, about, contact · Game Catalog (PS4/PS5, sort: category / A–Z / newest) · partners: approval, subscriptions (online purchase or free grant), white-label partner area, partner prices, product codes · Gamepad Tester (PlayStation calibration + Xbox) in the partner area · tournaments (Challonge-level: all formats incl. Swiss & leaderboard, check-in, co-organizers, teams, waitlist, player reports, predictions, CSV, embed, Shamsi date picker) · online support chat + FAQ · 3D world + points/discount cards · SEO, section show/hide, Google sign-in, account cleanup · Admin → «وضعیت سرور» (live CPU/RAM/disk/network + history; host details and pause button removed on request) · GameNet software accounts for partners (below).
+
+## GameNet software ↔ site (latest work, 2026-11-11)
+- Plan features `GAMENET_APP` («نرم‌افزار مدیریت گیم‌نت») and `GAMENET_REMOTE`; code `src/features/gamenet-license/` (owner's patch). Partner creates the app account with own username/password in the partner panel; end date/remote/status follow the site subscription (after purchase, grant, cancel, approve/suspend, and daily maintenance).
+- License server API: `Authorization: Bearer gnk_…`, base `…/api/v1`: `GET /ping`, `GET /usernames/{u}`, `POST /licenses`, `GET|PATCH /licenses/{externalId}`, `PUT /licenses/{externalId}/password`; errors `{success:false, code, message}` (`username_taken` 409, `external_exists` 409, `not_found` 404, `unauthorized` 401); limit 120 req/min. externalId = partner profile id.
+- Site `.env`: `GAMENET_LICENSE_API_URL`, `GAMENET_LICENSE_API_KEY` (key made in license panel → امنیت → کلیدهای API), optional `GAMENET_APP_DOWNLOAD_URL` (must be a full https URL). Invalid values now only disable this section (warning in log) — earlier a placeholder download URL took the whole site down with "Internal Server Error".
+- Still to do / check: test against the real license server once its `/api/v1` code is on GitHub; on the license server set `ADMIN_PASSWORD_HASH` + `LICENSE_JWT_SECRET` and delete the demo accounts (`game_user1/2/3`, `game_expired`, `game_suspended`) if they exist.
+
+## Open items with the owner
+- Payment gateway: Bale wallet with a test token (only admins can pay) — real token pending.
+- SMTP mailbox values and SMS.ir live settings pending in `.env`.
+- Google Search Console emails about "blocked by robots.txt / noindex" are expected for admin/login/cart/partner pages; only worry if a public page (shop, news, catalog…) is listed.

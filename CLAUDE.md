@@ -19,6 +19,8 @@ ATOM GAME CLUB is a Persian-first (fa-IR, RTL) gaming platform:
 
 Communication with the owner: **Persian**. Code, comments, technical docs: **English**.
 
+**Project memory for new chats: `docs/MEMORY.md`** (short, owner-facing). After every change, update it and push it to GitHub with the change (owner request 2026-12-03). No secrets in it.
+
 ## 2. Current status
 
 - Phase 1 (analysis): **done** — see `docs/GAME_CATALOG_ANALYSIS.md`. Original catalog preserved in `services/game-catalog/`; logo in `public/brand/`.
