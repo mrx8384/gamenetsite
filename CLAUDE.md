@@ -63,8 +63,8 @@ Communication with the owner: **Persian**. Code, comments, technical docs: **Eng
 - GameNet software account for partners (owner request 2026-11-11): **done** — features `GAMENET_APP` / `GAMENET_REMOTE`, `src/features/gamenet-license/` talks to the license server's `/api/v1` with an API key (`GAMENET_LICENSE_API_URL`, `GAMENET_LICENSE_API_KEY`); the site is the source of truth for the end date. PROGRESS 64.
 - Shop category list shows sub-categories nested under their main category (owner request 2026-12-03): **done and live** (owner confirmed) — PROGRESS 72.
 - Game lists from the catalog (owner request 2026-12-03): **done and live** (owner confirmed) — customers pick games in `/game-catalog/ps4|ps5` and send them with name, mobile and console; staff (ADMIN + SUPPORT) handle them in Admin → لیست بازی‌ها (`src/features/game-requests/`, models `GameRequest`/`GameRequestItem`, section switch `gameRequests`, texts group `gameRequest`). PROGRESS 73.
-- Discount codes for partner subscriptions (owner request 2026-12-03): **done** — scope `SUBSCRIPTION`, partner is asked «کد تخفیف دارید؟» before paying (`buy-plan-button.tsx`, `buySubscription(planId, discountCode)`). PROGRESS 75.
-- Tournament payments per organizer with per-tournament detail, and «نمایش در سایت بعد از پایان» (`Tournament.publicDaysAfterEnd`, `hiddenFromPublic()` — new public tournament reads must apply it) (owner request 2026-12-03): **done** — PROGRESS 76.
+- Discount codes for partner subscriptions (owner request 2026-12-03): **done** — scope `SUBSCRIPTION`, partner is asked «کد تخفیف دارید؟» before paying (`buy-plan-button.tsx`, `buySubscription(planId, discountCode)`). PROGRESS 75. Live (owner updated the server).
+- Tournament payments per organizer with per-tournament detail, and «نمایش در سایت بعد از پایان» (`Tournament.publicDaysAfterEnd`, `hiddenFromPublic()` — new public tournament reads must apply it) (owner request 2026-12-03): **done and live** (owner confirmed) — PROGRESS 76.
 - Code is on GitHub: `mrx8384/gamenetsite` (branch `main`).
 
 ### Owner decisions (2026-10-22)
