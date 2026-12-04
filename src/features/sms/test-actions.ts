@@ -8,7 +8,7 @@ import { normalizeIranMobile } from "@/lib/identifiers";
 import { sendTemplateSms } from "@/lib/notify/sms";
 import { rateLimit } from "@/lib/rate-limit";
 
-type Kind = "otp" | "staff" | "reply";
+type Kind = "otp" | "staff" | "reply" | "gameReceived" | "gameReady";
 
 /** Admin tool: sends one test SMS and reports SMS.ir's exact answer (never the API key). */
 export async function sendTestSms(mobileInput: unknown, kind: unknown): Promise<ActionResult<undefined>> {
@@ -21,12 +21,18 @@ export async function sendTestSms(mobileInput: unknown, kind: unknown): Promise<
   }
   const mobile = typeof mobileInput === "string" ? normalizeIranMobile(mobileInput) : null;
   if (!mobile) return fail("شمارهٔ موبایل معتبر نیست (مثلاً 09121234567).");
-  if (kind !== "otp" && kind !== "staff" && kind !== "reply") return fail("نوع پیامک نامعتبر است.");
+  if (kind !== "otp" && kind !== "staff" && kind !== "reply" && kind !== "gameReceived" && kind !== "gameReady") return fail("نوع پیامک نامعتبر است.");
   if (!(await rateLimit(`sms:test:${adminId}`, 5, 600)).allowed) return fail(RATE_LIMIT_ERROR);
 
   const t = kind as Kind;
-  const templateId = t === "otp" ? env.SMS_TEMPLATE_ID : t === "staff" ? env.SMS_SUPPORT_STAFF_TEMPLATE_ID : env.SMS_SUPPORT_REPLY_TEMPLATE_ID;
-  const param = t === "otp" ? { name: env.SMS_TEMPLATE_PARAM, value: "12345" } : { name: "NAME", value: "تست" };
+  const templateId = {
+    otp: env.SMS_TEMPLATE_ID,
+    staff: env.SMS_SUPPORT_STAFF_TEMPLATE_ID,
+    reply: env.SMS_SUPPORT_REPLY_TEMPLATE_ID,
+    gameReceived: env.SMS_GAME_REQUEST_RECEIVED_TEMPLATE_ID,
+    gameReady: env.SMS_GAME_REQUEST_READY_TEMPLATE_ID,
+  }[t];
+  const param = t === "otp" ? { name: env.SMS_TEMPLATE_PARAM, value: "12345" } : t === "gameReceived" || t === "gameReady" ? { name: "CODE", value: "G-23456" } : { name: "NAME", value: "تست" };
 
   if (env.SMS_PROVIDER === "log") {
     return fail("SMS_PROVIDER روی «log» است؛ پیامک واقعی فرستاده نمی‌شود. در فایل ‎.env‎ مقدار آن را smsir کنید و سایت را ری‌استارت کنید.");

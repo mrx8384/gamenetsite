@@ -10,7 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { submitGameRequest } from "@/features/game-requests/actions";
+import { usePathname, useRouter } from "next/navigation";
+import { getGameRequestAuth, submitGameRequest } from "@/features/game-requests/actions";
 import { GAME_REQUEST_CONSOLES, GAME_REQUEST_MAX_GAMES } from "@/features/game-requests/constants";
 import { formatNumber } from "@/lib/format";
 import { mediaUrl } from "@/lib/media";
@@ -149,9 +150,28 @@ export function GameRequestBar({ texts, defaultConsole }: { texts: GameRequestTe
   const startedAt = React.useRef(0);
   const honeypot = React.useRef<HTMLInputElement>(null);
 
-  function openForm() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [checking, setChecking] = React.useState(false);
+
+  /** Sending a list needs a login: anonymous visitors go to the login page and come back here (the picked games stay on the device). */
+  async function openForm() {
+    setChecking(true);
+    const auth = await getGameRequestAuth().catch(() => null);
+    setChecking(false);
+    if (!auth) return toast.error("خطایی رخ داد. لطفاً دوباره تلاش کنید.");
+    if (!auth.loggedIn) {
+      toast.info("برای ارسال لیست بازی ابتدا وارد حساب کاربری شوید. بازی‌های انتخاب‌شده می‌مانند.");
+      router.push(`/login?next=${encodeURIComponent(pathname)}`);
+      return;
+    }
     const saved = loadContact();
-    setContact({ ...saved, console: saved.console || defaultConsole });
+    setContact({
+      firstName: saved.firstName || auth.firstName,
+      lastName: saved.lastName || auth.lastName,
+      phone: saved.phone || auth.phone,
+      console: saved.console || defaultConsole,
+    });
     setErrors({});
     setSentCode(null);
     startedAt.current = Date.now();
@@ -171,6 +191,10 @@ export function GameRequestBar({ texts, defaultConsole }: { texts: GameRequestTe
     startTransition(async () => {
       const res = await submitGameRequest({ ...contact, note, gameIds: picks.map((p) => p.id), website: honeypot.current?.value ?? "", startedAt: startedAt.current });
       if (!res.ok) {
+        if (res.error.includes("وارد حساب")) {
+          setOpen(false);
+          router.push(`/login?next=${encodeURIComponent(pathname)}`);
+        }
         setErrors(res.fieldErrors ?? {});
         toast.error(res.error);
         return;
@@ -203,7 +227,7 @@ export function GameRequestBar({ texts, defaultConsole }: { texts: GameRequestTe
           <button type="button" onClick={clear} aria-label="پاک کردن لیست" title="پاک کردن لیست" className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-brand-cream/70 hover:bg-white/10 hover:text-brand-cream">
             <Trash2 className="size-4" aria-hidden />
           </button>
-          <Button type="button" size="sm" className="shrink-0" onClick={openForm}>
+          <Button type="button" size="sm" className="shrink-0" loading={checking} onClick={openForm}>
             <Send aria-hidden /> {texts.buttonText}
           </Button>
         </div>

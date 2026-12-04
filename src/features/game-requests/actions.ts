@@ -15,12 +15,26 @@ import { getSectionVisibility } from "@/features/settings/sections";
 import { notifyBaleGroup } from "@/features/bale/notify";
 import { gameRequestText } from "@/features/bale/logic";
 import { consoleLabel, newGameRequestCode } from "./constants";
+import { sendGameRequestSms } from "./sms";
 import { gameRequestSchema, gameRequestStatusSchema, staffNoteSchema } from "./schemas";
 
-/** Public: a visitor sends the games picked in the catalog. Login is optional; name, mobile and console are required. */
+const LOGIN_REQUIRED_ERROR = "برای ارسال لیست بازی ابتدا وارد حساب کاربری شوید.";
+
+/** For the catalog form: login is required to send a list; a logged-in customer gets name and mobile prefilled. */
+export async function getGameRequestAuth(): Promise<{ loggedIn: boolean; firstName: string; lastName: string; phone: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { loggedIn: false, firstName: "", lastName: "", phone: "" };
+  const [firstName = "", ...rest] = user.name.trim().split(/\s+/);
+  return { loggedIn: true, firstName, lastName: rest.join(" "), phone: user.phone ?? "" };
+}
+
+/** Public catalog, but sending a list needs a login; name, mobile and console are required. */
 export async function submitGameRequest(input: unknown): Promise<ActionResult<{ code: string }>> {
   const sections = await getSectionVisibility();
   if (!sections.gameCatalog || !sections.gameRequests) return fail("ارسال لیست بازی در حال حاضر غیرفعال است.");
+
+  const user = await getCurrentUser();
+  if (!user) return fail(LOGIN_REQUIRED_ERROR);
 
   const parsed = gameRequestSchema.safeParse(input);
   if (!parsed.success) return fail("لطفاً خطاهای فرم را برطرف کنید.", zodFieldErrors(parsed.error.issues));
@@ -38,7 +52,6 @@ export async function submitGameRequest(input: unknown): Promise<ActionResult<{ 
   const byId = new Map(games.map((g) => [g.id, g]));
   const ordered = gameIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
 
-  const user = await getCurrentUser();
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = newGameRequestCode();
     try {
@@ -47,7 +60,7 @@ export async function submitGameRequest(input: unknown): Promise<ActionResult<{ 
           code,
           ...contact,
           note: note || null,
-          userId: user?.id ?? null,
+          userId: user.id,
           ipHash: hmacHex(env.AUTH_SECRET, `ip:${ip}`), // privacy: raw IPs are not stored
           items: { create: ordered.map((g, i) => ({ gameId: g.id, name: g.name, platform: g.platform, imageId: g.imageId, position: i })) },
         },
@@ -63,6 +76,7 @@ export async function submitGameRequest(input: unknown): Promise<ActionResult<{ 
         url: `${env.APP_URL.replace(/\/+$/, "")}/admin/game-requests?q=${code}`,
       });
       after(() => notifyBaleGroup("gameRequests", text));
+      after(() => sendGameRequestSms("received", contact.phone, code)); // SMS template 1 to the customer
       return ok({ code }, "لیست بازی‌های شما برای پشتیبانی ارسال شد.");
     } catch (error) {
       if (isUniqueViolation(error)) continue; // code collision: try another
@@ -87,11 +101,18 @@ export async function setGameRequestStatus(id: unknown, status: unknown): Promis
   if (!me) return fail("دسترسی غیرمجاز.");
   const parsed = gameRequestStatusSchema.safeParse(status);
   if (!parsed.success || typeof id !== "string") return fail("درخواست نامعتبر است.");
+  const before = await db.gameRequest.findUnique({ where: { id }, select: { status: true, phone: true, code: true } });
+  if (!before) return fail("درخواست پیدا نشد.");
   const done = parsed.data === "NEW" ? { handledById: null, handledAt: null } : { handledById: me.id, handledAt: new Date() };
   const { count } = await db.gameRequest.updateMany({ where: { id }, data: { status: parsed.data, ...done } });
   if (!count) return fail("درخواست پیدا نشد.");
   await audit({ actorId: me.id, action: "game_request.status", entity: "GameRequest", entityId: id, meta: { status: parsed.data } });
   revalidatePath("/admin/game-requests");
+  // SMS template 2: only when the request becomes «انجام شد» (not again if it already was).
+  if (parsed.data === "DONE" && before.status !== "DONE") {
+    after(() => sendGameRequestSms("ready", before.phone, before.code));
+    return ok(undefined, "وضعیت به‌روزرسانی شد و پیامک «آماده تحویل» برای مشتری ارسال می‌شود.");
+  }
   return ok(undefined, "وضعیت به‌روزرسانی شد.");
 }
 

@@ -49,6 +49,9 @@ const envSchema = z.object({
   /** Optional SMS.ir templates for the support chat, each with the variable #NAME#. Unset → no SMS. */
   SMS_SUPPORT_STAFF_TEMPLATE_ID: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().optional()),
   SMS_SUPPORT_REPLY_TEMPLATE_ID: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().optional()),
+  /** Optional SMS.ir templates for game lists (variable #CODE# = tracking code G-xxxxx). 1: request received; 2: console ready for pickup. Unset → no SMS. */
+  SMS_GAME_REQUEST_RECEIVED_TEMPLATE_ID: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().optional()),
+  SMS_GAME_REQUEST_READY_TEMPLATE_ID: z.preprocess(emptyToUndefined, z.coerce.number().int().positive().optional()),
   /** «ادامه با گوگل»: OAuth client from Google Cloud Console. The button appears only when both are set. */
   GOOGLE_CLIENT_ID: z.preprocess(emptyToUndefined, z.string().optional()),
   GOOGLE_CLIENT_SECRET: z.preprocess(emptyToUndefined, z.string().optional()),

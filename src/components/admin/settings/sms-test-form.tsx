@@ -37,6 +37,8 @@ export function SmsTestForm() {
             <option value="otp">کد تأیید (ورود و ثبت‌نام) — با کد ۱۲۳۴۵</option>
             <option value="staff">پشتیبانی: پیام جدید برای مدیر</option>
             <option value="reply">پشتیبانی: پاسخ برای مشتری</option>
+            <option value="gameReceived">لیست بازی: قالب ۱ — درخواست ثبت شد</option>
+            <option value="gameReady">لیست بازی: قالب ۲ — کنسول آماده تحویل است</option>
           </NativeSelect>
         </div>
       </div>

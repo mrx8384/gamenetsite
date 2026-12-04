@@ -44,6 +44,8 @@ async function Content() {
           <Row label="قالب کد تأیید (SMS_TEMPLATE_ID)" value={env.SMS_TEMPLATE_ID ? `${env.SMS_TEMPLATE_ID} · متغیر #${env.SMS_TEMPLATE_PARAM}#` : "تنظیم نشده"} good={!!env.SMS_TEMPLATE_ID} />
           <Row label="قالب پشتیبانی برای مدیر" value={env.SMS_SUPPORT_STAFF_TEMPLATE_ID ? String(env.SMS_SUPPORT_STAFF_TEMPLATE_ID) : "تنظیم نشده (اختیاری)"} good={!!env.SMS_SUPPORT_STAFF_TEMPLATE_ID} />
           <Row label="قالب پشتیبانی برای مشتری" value={env.SMS_SUPPORT_REPLY_TEMPLATE_ID ? String(env.SMS_SUPPORT_REPLY_TEMPLATE_ID) : "تنظیم نشده (اختیاری)"} good={!!env.SMS_SUPPORT_REPLY_TEMPLATE_ID} />
+          <Row label="قالب لیست بازی ۱ — درخواست ثبت شد" value={env.SMS_GAME_REQUEST_RECEIVED_TEMPLATE_ID ? String(env.SMS_GAME_REQUEST_RECEIVED_TEMPLATE_ID) : "تنظیم نشده (اختیاری)"} good={!!env.SMS_GAME_REQUEST_RECEIVED_TEMPLATE_ID} />
+          <Row label="قالب لیست بازی ۲ — کنسول آماده تحویل است" value={env.SMS_GAME_REQUEST_READY_TEMPLATE_ID ? String(env.SMS_GAME_REQUEST_READY_TEMPLATE_ID) : "تنظیم نشده (اختیاری)"} good={!!env.SMS_GAME_REQUEST_READY_TEMPLATE_ID} />
           <p className="pt-3 text-xs leading-6 text-muted-foreground">این مقادیر فقط از فایل ‎.env‎ روی سرور تغییر می‌کنند و بعد از تغییر باید سایت ری‌استارت شود (systemctl restart atom).</p>
         </CardContent>
       </Card>

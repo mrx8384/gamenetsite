@@ -1,5 +1,12 @@
 # Progress Log
 
+## 2026-12-04 (79) — Game lists: login required + two customer SMS templates (owner request)
+
+- **Login required** to send a game list: `submitGameRequest` refuses anonymous visitors (server-side), and on the catalog the bar button «ارسال برای پشتیبان» first calls `getGameRequestAuth()`; anonymous → toast + redirect to `/login?next=<catalog page>` (picked games stay on the device, so the customer returns to the same list). Logged-in customers get name / family name / mobile prefilled from their account (saved form values win). The request is always linked to the account.
+- **SMS 1 «درخواست بازی شما ثبت شد»** is sent to the mobile typed in the form right after the list is saved (`after()`, never fails the request). **SMS 2 «کنسول شما آماده تحویل است»** is sent when staff press «انجام شد» (only when the status changes to DONE, not when it already was). Code: `src/features/game-requests/sms.ts`; SMS.ir verify templates with the variable `#CODE#` (tracking code `G-xxxxx`).
+- New optional `.env` values `SMS_GAME_REQUEST_RECEIVED_TEMPLATE_ID` and `SMS_GAME_REQUEST_READY_TEMPLATE_ID` (unset → no SMS; `SMS_PROVIDER=log` prints to the log). Admin → تنظیمات سایت → پیامک و ایمیل shows both templates and has two new test-SMS options. No migration.
+- Verified: code review only — this environment had no `node_modules` and no network, so `pnpm check` / `pnpm build` / browser test were **not** run. Run them on the next machine with dependencies.
+
 ## 2026-12-04 (78) — Separate Bale bot for staff (owner request)
 
 - The owner keeps the existing bot for payments only and uses a second bot for two-step login codes and the staff group. New optional `.env` value `BALE_STAFF_BOT_TOKEN`; empty → the payment bot keeps doing both (PROGRESS 77 behaviour).
