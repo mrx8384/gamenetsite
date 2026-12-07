@@ -9,6 +9,8 @@ import {
   BracketError,
   clearResult,
   doubleElimination,
+  chanceTables,
+  separateSelfMatches,
   groupStage,
   knockoutSeeds,
   type LiveMatch,
@@ -88,7 +90,7 @@ export async function startTournament(id: string) {
       for (const a of absent) await markEntryForRefund(tx, a.id, "حضور تأیید نشد (چک‌این)");
       removed = (await tx.tournamentParticipant.deleteMany({ where: { id: { in: absent.map((a) => a.id) } } })).count;
     }
-    const participants = await tx.tournamentParticipant.findMany({ where: { tournamentId: id }, orderBy: [{ seed: "asc" }, { createdAt: "asc" }], select: { id: true } });
+    const participants = await tx.tournamentParticipant.findMany({ where: { tournamentId: id }, orderBy: [{ seed: "asc" }, { createdAt: "asc" }], select: { id: true, chances: true } });
     const ids = participants.map((p) => p.id);
     if (ids.length < 2) throw new TournamentError("برای شروع حداقل ۲ شرکت‌کننده لازم است.");
 
@@ -98,7 +100,13 @@ export async function startTournament(id: string) {
         specs = singleElimination(ids, { thirdPlace: t.thirdPlaceMatch });
         break;
       case "DOUBLE_ELIMINATION":
-        specs = doubleElimination(ids, { grandFinal: t.grandFinal as GrandFinalMode });
+        if (t.chanceCount > 1) {
+          // «سهم» mode: table k holds everyone who bought more than k chances.
+          const tables = Array.from({ length: t.chanceCount }, (_, k) => participants.filter((p) => p.chances > k).map((p) => p.id));
+          specs = chanceTables(tables, { grandFinal: t.grandFinal as GrandFinalMode });
+          break;
+        }
+        specs = t.losersBracket ? doubleElimination(ids, { grandFinal: t.grandFinal as GrandFinalMode }) : singleElimination(ids, { thirdPlace: false });
         break;
       case "SWISS": {
         const { pairs, bye } = swissPairings(ids, { round: 1, played: new Set(), hadBye: new Set() });
@@ -261,17 +269,21 @@ function groupTables(t: { pointsWin: number; pointsDraw: number; pointsLoss: num
 export async function startKnockout(id: string) {
   await db.$transaction(async (tx) => {
     const t = await lockTournament(tx, id);
-    if (t.format !== "GROUPS_KNOCKOUT" || t.status !== "IN_PROGRESS") throw new TournamentError("این عملیات برای این تورنومنت ممکن نیست.");
-    if (t.knockoutStarted) throw new TournamentError("مرحلهٔ حذفی قبلاً شروع شده است.");
+    const chance = t.format === "DOUBLE_ELIMINATION" && t.chanceCount > 1;
+    if ((t.format !== "GROUPS_KNOCKOUT" && !chance) || t.status !== "IN_PROGRESS") throw new TournamentError("این عملیات برای این تورنومنت ممکن نیست.");
+    if (t.knockoutStarted) throw new TournamentError(chance ? "فینال قهرمانان قبلاً ساخته شده است." : "مرحلهٔ حذفی قبلاً شروع شده است.");
     const matches = await tx.tournamentMatch.findMany({ where: { tournamentId: id } });
-    if (matches.some((m) => m.stage === "GROUP" && m.status === "PENDING")) throw new TournamentError("ابتدا نتیجهٔ همهٔ بازی‌های گروهی را ثبت کنید.");
-    const participants = await tx.tournamentParticipant.findMany({ where: { tournamentId: id }, select: { id: true, seed: true, groupIndex: true } });
-    const tables = groupTables(t, participants, matches);
+    if (chance ? matches.some((m) => m.status === "PENDING") : matches.some((m) => m.stage === "GROUP" && m.status === "PENDING")) throw new TournamentError(chance ? "ابتدا نتیجهٔ همهٔ بازی‌های جدول‌های سهم را ثبت کنید." : "ابتدا نتیجهٔ همهٔ بازی‌های گروهی را ثبت کنید.");
+    const participants = await tx.tournamentParticipant.findMany({ where: { tournamentId: id }, select: { id: true, seed: true, groupIndex: true, chances: true } });
     const per = t.advancePerGroup ?? 1;
-    const qualified = tables.map((g) => g.table.slice(0, per).map((s) => s.id));
+    const qualified = chance
+      ? chanceQualifiers(t, participants, matches)
+      : groupTables(t, participants, matches).map((g) => g.table.slice(0, per).map((s) => s.id));
+    // «سهم» mode: one person may hold several seats here (qualified from several tables).
     const seeds = knockoutSeeds(qualified);
-    if (seeds.length < 2) throw new TournamentError("حداقل ۲ نفر باید به مرحلهٔ حذفی صعود کنند.");
+    if (seeds.length < 2) throw new TournamentError(chance ? "حداقل ۲ جایگاه باید به فینال قهرمانان صعود کنند." : "حداقل ۲ نفر باید به مرحلهٔ حذفی صعود کنند.");
     const specs = singleElimination(seeds, { thirdPlace: t.thirdPlaceMatch, keyPrefix: "K" });
+    if (chance) separateSelfMatches(specs);
     const max = matches.reduce((a, m) => Math.max(a, m.number), 0);
     await persistSpecs(tx, id, specs, max + 1);
     await tx.tournament.update({ where: { id }, data: { knockoutStarted: true } });
@@ -351,7 +363,7 @@ async function applyReport(tx: Tx, t: { knockoutStarted: boolean }, all: MatchRo
     : { score1: input.score1, score2: input.score2, note, setScores: input.setScores ?? null, forfeit: false };
   if (forfeit && !input.winnerSlot) throw new TournamentError("برای برد فنی، برنده را انتخاب کنید.");
   if (!isEliminationStage(m.stage)) {
-    if (m.stage === "GROUP" && t.knockoutStarted) throw new TournamentError("مرحلهٔ حذفی شروع شده و نتایج گروهی قفل است.");
+    if (m.groupIndex !== null && t.knockoutStarted) throw new TournamentError("مرحلهٔ حذفی شروع شده و نتایج گروهی قفل است.");
     if (!m.player1Id || !m.player2Id) throw new TournamentError(BRACKET_MESSAGES.not_ready);
     const winnerSlot = forfeit ? input.winnerSlot! : input.score1 > input.score2 ? 1 : input.score1 < input.score2 ? 2 : null;
     await tx.tournamentMatch.update({
@@ -385,7 +397,7 @@ async function autoForfeit(tx: Tx, tournamentId: string) {
   for (let guard = 0; guard < 2000; guard++) {
     const all = await tx.tournamentMatch.findMany({ where: { tournamentId } });
     const m = all.find(
-      (x) => x.status === "PENDING" && x.player1Id && x.player2Id && !(x.stage === "GROUP" && t.knockoutStarted) && (dq.has(x.player1Id) || dq.has(x.player2Id)),
+      (x) => x.status === "PENDING" && x.player1Id && x.player2Id && !(x.groupIndex !== null && t.knockoutStarted) && (dq.has(x.player1Id) || dq.has(x.player2Id)),
     );
     if (!m) return;
     const winnerSlot: 1 | 2 = dq.has(m.player1Id!) && !dq.has(m.player2Id!) ? 2 : 1;
@@ -459,7 +471,7 @@ export async function clearMatch(matchId: string) {
     const all = await tx.tournamentMatch.findMany({ where: { tournamentId: t.id } });
     const m = all.find((x) => x.id === matchId)!;
     if (!isEliminationStage(m.stage)) {
-      if (m.stage === "GROUP" && t.knockoutStarted) throw new TournamentError("مرحلهٔ حذفی شروع شده و نتایج گروهی قفل است.");
+      if (m.groupIndex !== null && t.knockoutStarted) throw new TournamentError("مرحلهٔ حذفی شروع شده و نتایج گروهی قفل است.");
       await tx.tournamentMatch.update({ where: { id: m.id }, data: { ...NO_SCORE, ...NO_CLAIM, status: "PENDING", winnerSlot: null, winnerId: null, completedAt: null } });
     } else {
       const live = new Map(all.map((x) => [x.id, liveFrom(x)]));
@@ -481,6 +493,28 @@ export async function clearMatch(matchId: string) {
  * Marks the tournament COMPLETED with final ranks when every match is decided (and, for group
  * tournaments, the knockout was played); reopens it if a result was cleared afterwards.
  */
+/** «سهم» mode: the top `advancePerGroup` of every table, in table order (a table without matches → its only player). */
+function chanceQualifiers(
+  t: { chanceCount: number; advancePerGroup: number | null; pointsWin: number; pointsDraw: number; pointsLoss: number; tiebreak: string },
+  participants: { id: string; seed: number; groupIndex: number | null; chances: number }[],
+  matches: RankMatch[],
+): string[][] {
+  const per = t.advancePerGroup ?? 1;
+  const out: string[][] = [];
+  for (let k = 0; k < t.chanceCount; k++) {
+    const members = participants.filter((p) => p.chances > k).sort((a, b) => a.seed - b.seed);
+    const tm = matches.filter((m) => m.groupIndex === k).map((m) => ({ ...m, groupIndex: null }));
+    if (tm.length === 0) {
+      out.push(members.slice(0, per).map((p) => p.id));
+      continue;
+    }
+    const ranks = computeRanks({ ...t, format: "DOUBLE_ELIMINATION", chanceCount: 1 }, members, tm);
+    const seed = new Map(members.map((p) => [p.id, p.seed]));
+    out.push([...ranks.entries()].sort((a, b) => a[1] - b[1] || (seed.get(a[0]) ?? 0) - (seed.get(b[0]) ?? 0)).slice(0, per).map(([pid]) => pid));
+  }
+  return out;
+}
+
 async function refreshCompletion(tx: Tx, id: string) {
   const t = await tx.tournament.findUniqueOrThrow({ where: { id } });
   const matches = await tx.tournamentMatch.findMany({ where: { tournamentId: id } });
@@ -488,7 +522,7 @@ async function refreshCompletion(tx: Tx, id: string) {
   const done =
     matches.length > 0 &&
     matches.every((m) => m.status !== "PENDING") &&
-    (t.format !== "GROUPS_KNOCKOUT" || t.knockoutStarted) &&
+    (!(t.format === "GROUPS_KNOCKOUT" || (t.format === "DOUBLE_ELIMINATION" && t.chanceCount > 1)) || t.knockoutStarted) &&
     (t.format !== "SWISS" || Math.max(...matches.map((m) => m.round)) >= plannedSwissRounds(t, participants.length));
   if (!done) {
     if (t.status === "COMPLETED") {
@@ -508,7 +542,7 @@ async function refreshCompletion(tx: Tx, id: string) {
 type RankMatch = { player2Bye: boolean; stage: string; round: number; status: string; player1Id: string | null; player2Id: string | null; winnerSlot: number | null; groupIndex: number | null; score1: number | null; score2: number | null; forfeit?: boolean };
 
 function computeRanks(
-  t: { format: string; pointsWin: number; pointsDraw: number; pointsLoss: number; tiebreak: string },
+  t: { format: string; pointsWin: number; pointsDraw: number; pointsLoss: number; tiebreak: string; chanceCount?: number },
   participants: { id: string; seed: number; groupIndex: number | null }[],
   matches: RankMatch[],
 ): Map<string, number> {
@@ -528,7 +562,8 @@ function computeRanks(
     return ranks;
   }
 
-  if (t.format === "DOUBLE_ELIMINATION") {
+  // Double elimination with the losers bracket turned off has only WINNERS matches → ranked like single elimination below.
+  if (t.format === "DOUBLE_ELIMINATION" && (t.chanceCount ?? 1) <= 1 && matches.some((m) => m.stage === "LOSERS" || m.stage === "GRAND_FINAL")) {
     const reset = matches.find((m) => m.stage === "GRAND_FINAL_RESET");
     const gf = matches.find((m) => m.stage === "GRAND_FINAL");
     // Without a grand final, the winners-bracket final winner and the losers-bracket final winner are 1st and 2nd.
@@ -551,7 +586,8 @@ function computeRanks(
   }
 
   // Single elimination (or the knockout part of a group tournament).
-  const ko = matches.filter((m) => m.stage === "WINNERS" || m.stage === "THIRD_PLACE");
+  // groupIndex === null: the knockout / champions' final only («سهم» tables carry their table number).
+  const ko = matches.filter((m) => m.groupIndex === null && (m.stage === "WINNERS" || m.stage === "THIRD_PLACE"));
   const totalRounds = Math.max(0, ...ko.filter((m) => m.stage === "WINNERS").map((m) => m.round));
   const final = ko.find((m) => m.stage === "WINNERS" && m.round === totalRounds);
   if (final) {
@@ -571,6 +607,11 @@ function computeRanks(
     const l = loserOf(m);
     if (!l || ranks.has(l)) continue;
     ranks.set(l, 2 ** (totalRounds - m.round) + 1);
+  }
+  if (t.format === "DOUBLE_ELIMINATION" && (t.chanceCount ?? 1) > 1) {
+    // «سهم» mode: everyone who did not reach the champions' final shares the next rank.
+    const base = ranks.size;
+    for (const p of participants) if (!ranks.has(p.id)) ranks.set(p.id, base + 1);
   }
   if (t.format === "GROUPS_KNOCKOUT") {
     // Players who did not qualify: ranked after the knockout field by their group position.

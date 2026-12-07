@@ -18,10 +18,19 @@ import { groupName, isEliminationStage, STAGE_LABELS } from "@/features/tourname
 import { claimMatchResult, confirmMatchClaim, rejectMatchClaim } from "@/features/tournaments/community-actions";
 import { eliminationRoundName, leaderboardTable, type ResultRow, standings, swissRoundCount, swissStandings } from "@/features/tournaments/engine";
 import type { TournamentView } from "@/features/tournaments/queries";
+import { PortalContainerContext } from "@/components/ui/portal-container";
+import { knockoutFromLabels, placeLabel, type PreviewRound } from "@/features/tournaments/preview";
 import { cn } from "@/lib/utils";
 
 type Match = TournamentView["matches"][number];
 const fa = (n: number) => n.toLocaleString("fa-IR");
+
+/** Toast + an in-board notice: toasts live in <body> and are hidden while the board is full screen. */
+function flash(type: "success" | "error", msg: string) {
+  if (type === "error") toast.error(msg);
+  else toast.success(msg);
+  window.dispatchEvent(new CustomEvent("tournament-flash", { detail: { type, msg } }));
+}
 
 interface BoardProps {
   t: TournamentView;
@@ -36,8 +45,23 @@ const timeFmt = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { timeZone: "Asia/
 
 /** Bracket / tables / matches for every format. `manage` adds result entry for the organizer. */
 export function TournamentBoard({ t, manage = false, tools = false, viewerParticipantId = null }: BoardProps) {
-  const box = React.useRef<HTMLDivElement>(null);
+  const box = React.useRef<HTMLDivElement | null>(null);
+  const [boxEl, setBoxEl] = React.useState<HTMLDivElement | null>(null);
   const [tv, setTv] = React.useState(false);
+  const [notice, setNotice] = React.useState<{ type: "success" | "error"; msg: string } | null>(null);
+  React.useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onFlash = (e: Event) => {
+      setNotice((e as CustomEvent<{ type: "success" | "error"; msg: string }>).detail);
+      clearTimeout(timer);
+      timer = setTimeout(() => setNotice(null), 4000);
+    };
+    window.addEventListener("tournament-flash", onFlash);
+    return () => {
+      window.removeEventListener("tournament-flash", onFlash);
+      clearTimeout(timer);
+    };
+  }, []);
   React.useEffect(() => {
     const on = () => setTv(document.fullscreenElement === box.current);
     document.addEventListener("fullscreenchange", on);
@@ -59,7 +83,19 @@ export function TournamentBoard({ t, manage = false, tools = false, viewerPartic
 
   const live = t.matches.filter((m) => m.underwayAt && m.status === "PENDING");
   return (
-    <div ref={box} className={cn("space-y-6", tv && "overflow-auto bg-background p-6")}>
+    <PortalContainerContext.Provider value={tv ? boxEl : null}>
+    <div
+      ref={(el) => {
+        box.current = el;
+        setBoxEl((prev) => (prev === el ? prev : el));
+      }}
+      className={cn("space-y-6", tv && "overflow-auto bg-background p-6")}
+    >
+      {tv && notice ? (
+        <div role="status" className={cn("fixed inset-x-0 top-4 z-[70] mx-auto w-fit max-w-[90%] rounded-xl px-4 py-2 text-sm font-bold shadow-lg", notice.type === "error" ? "bg-destructive text-white" : "bg-success text-white")}>
+          {notice.msg}
+        </div>
+      ) : null}
       {tools ? (
         <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
           {tv ? <p className="me-auto text-2xl font-black">{t.name}</p> : null}
@@ -83,25 +119,30 @@ export function TournamentBoard({ t, manage = false, tools = false, viewerPartic
       <Podium t={t} />
       {t.format === "LEADERBOARD" ? <LeaderboardSection t={t} manage={manage} /> : null}
       {t.format === "SWISS" ? <SwissSection t={t} manage={manage} {...ctx} /> : null}
-      {t.format === "SINGLE_ELIMINATION" ? <EliminationSection title="جدول حذفی" matches={t.matches.filter((m) => m.stage === "WINNERS")} third={t.matches.find((m) => m.stage === "THIRD_PLACE")} {...ctx} /> : null}
+      {t.format === "SINGLE_ELIMINATION" || (t.format === "DOUBLE_ELIMINATION" && t.chanceCount <= 1 && !t.losersBracket) ? <EliminationSection title="جدول حذفی" matches={t.matches.filter((m) => m.stage === "WINNERS")} third={t.matches.find((m) => m.stage === "THIRD_PLACE")} {...ctx} /> : null}
 
-      {t.format === "DOUBLE_ELIMINATION" ? (
+      {t.format === "DOUBLE_ELIMINATION" && t.chanceCount <= 1 && t.losersBracket ? <DoubleBracket matches={t.matches} {...ctx} /> : null}
+
+      {t.format === "DOUBLE_ELIMINATION" && t.chanceCount > 1 ? (
         <>
-          <EliminationSection title={STAGE_LABELS.WINNERS} matches={t.matches.filter((m) => m.stage === "WINNERS")} roundLabel={(r) => `دور ${fa(r)}`} {...ctx} />
-          <EliminationSection title={STAGE_LABELS.LOSERS} matches={t.matches.filter((m) => m.stage === "LOSERS")} roundLabel={(r) => `دور ${fa(r)}`} {...ctx} />
-          {t.matches.some((m) => m.stage === "GRAND_FINAL") ? (
-            <Card>
-              <CardHeader><CardTitle className="text-base">فینال بزرگ</CardTitle></CardHeader>
-              <CardContent className="flex flex-wrap gap-4">
-                {t.matches.filter((m) => m.stage === "GRAND_FINAL" || (m.stage === "GRAND_FINAL_RESET" && m.status !== "SKIPPED")).map((m) => (
-                  <div key={m.id} className="space-y-1">
-                    <p className="text-xs text-muted-foreground">{STAGE_LABELS[m.stage]}</p>
-                    <MatchCard m={m} {...ctx} />
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          ) : null}
+          {Array.from({ length: t.chanceCount }, (_, k) => {
+            const tm = t.matches.filter((m) => m.groupIndex === k);
+            const players = t.participants.filter((p) => p.chances > k);
+            return (
+              <section key={k} className="space-y-3">
+                <h3 className="text-base font-bold">جدول سهم {fa(k + 1)} <span className="text-xs font-normal text-muted-foreground">({fa(players.length)} نفر)</span></h3>
+                {tm.length ? <DoubleBracket matches={tm} {...ctx} /> : <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">{players.length === 1 ? `${players[0]!.name} تنها بازیکن این جدول است و خودکار صعود می‌کند.` : "این جدول بعد از شروع تورنومنت ساخته می‌شود."}</p>}
+              </section>
+            );
+          })}
+          {t.knockoutStarted ? (
+            <EliminationSection title="فینال قهرمانان" matches={t.matches.filter((m) => m.groupIndex === null && m.stage === "WINNERS")} third={t.matches.find((m) => m.groupIndex === null && m.stage === "THIRD_PLACE")} {...ctx} />
+          ) : (
+            <>
+              {manage && t.status === "IN_PROGRESS" ? <StartKnockout t={t} /> : null}
+              {t.status === "IN_PROGRESS" ? <KnockoutPreviewCard t={t} names={names} /> : <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">فینال قهرمانان پس از پایان بازی‌های همهٔ جدول‌ها ساخته می‌شود.</p>}
+            </>
+          )}
         </>
       ) : null}
 
@@ -127,10 +168,11 @@ export function TournamentBoard({ t, manage = false, tools = false, viewerPartic
           })}
           {t.knockoutStarted ? (
             <EliminationSection title="مرحلهٔ حذفی" matches={t.matches.filter((m) => m.stage === "WINNERS")} third={t.matches.find((m) => m.stage === "THIRD_PLACE")} {...ctx} />
-          ) : manage && t.status === "IN_PROGRESS" ? (
-            <StartKnockout t={t} />
           ) : (
-            <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">مرحلهٔ حذفی پس از پایان بازی‌های گروهی شروع می‌شود.</p>
+            <>
+              {manage && t.status === "IN_PROGRESS" ? <StartKnockout t={t} /> : null}
+              {t.status === "IN_PROGRESS" ? <KnockoutPreviewCard t={t} names={names} /> : <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">مرحلهٔ حذفی پس از پایان بازی‌های گروهی شروع می‌شود.</p>}
+            </>
           )}
         </>
       ) : null}
@@ -138,6 +180,7 @@ export function TournamentBoard({ t, manage = false, tools = false, viewerPartic
       {editing ? <ReportDialog key={editing.id} m={editing} names={names} onClose={() => setEditing(null)} /> : null}
       {reporting ? <PlayerReportDialog key={reporting.id} m={reporting} names={names} mySlot={reporting.player1Id === viewerParticipantId ? 1 : 2} onClose={() => setReporting(null)} /> : null}
     </div>
+    </PortalContainerContext.Provider>
   );
 }
 
@@ -353,8 +396,8 @@ function useRun() {
   const run = (fn: () => Promise<{ ok: boolean; error?: string; message?: string }>, quiet = false) =>
     startTransition(async () => {
       const res = await fn();
-      if (!res.ok) return void toast.error(res.error);
-      if (!quiet) toast.success(res.message);
+      if (!res.ok) return void flash("error", res.error);
+      if (!quiet) flash("success", res.message);
       router.refresh();
     });
   return { pending, run };
@@ -493,27 +536,105 @@ function PointsCell({ tournamentId, participantId, round, value, label }: { tour
   );
 }
 
+/**
+ * Before the knockout exists: who would meet whom. Groups mode shows the CURRENT leaders (from the standings so far,
+ * marked «فعلاً»); «سهم» mode shows place labels (the tables are double elimination, so a table's ranking is only
+ * known after its last match).
+ */
+function KnockoutPreviewCard({ t, names }: { t: TournamentView; names: Map<string, string> }) {
+  const chance = t.format === "DOUBLE_ELIMINATION" && t.chanceCount > 1;
+  const per = t.advancePerGroup ?? 1;
+  const count = chance ? t.chanceCount : (t.groupCount ?? 0);
+  const labels: string[][] = Array.from({ length: count }, (_, gi) => {
+    const scope = chance ? `جدول ${fa(gi + 1)}` : groupName(gi);
+    const slots = Array.from({ length: per }, (_, i) => `${placeLabel(i)} ${scope}`);
+    if (chance) return slots;
+    const ids = t.participants.filter((p) => p.groupIndex === gi).map((p) => p.id);
+    const gm = t.matches.filter((m) => m.stage === "GROUP" && m.groupIndex === gi);
+    if (!gm.some((m) => m.status === "COMPLETED")) return slots; // nothing played yet: leaders would be meaningless
+    const table = standings(ids, resultRows(gm), { win: t.pointsWin, draw: t.pointsDraw, loss: t.pointsLoss }, t.tiebreak);
+    return slots.map((s, i) => (table[i] ? `${names.get(table[i]!.id) ?? "—"} · ${s} (فعلاً)` : s));
+  });
+  let rounds: PreviewRound[] = [];
+  try {
+    rounds = knockoutFromLabels(labels, t.thirdPlaceMatch);
+  } catch {
+    rounds = [];
+  }
+  if (!rounds.length) return null;
+  const cell = (s: { kind: string; label?: string; id?: string }) =>
+    s.kind === "bye" ? <span className="flex-1 rounded-lg border border-dashed px-3 py-1.5 text-center text-xs text-muted-foreground">استراحت</span> : <span className="flex-1 rounded-lg border border-dashed px-3 py-1.5 text-sm">{s.kind === "tbd" ? s.label : (names.get(s.id ?? "") ?? "—")}</span>;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{chance ? "پیش‌نمایش فینال قهرمانان" : "پیش‌نمایش مرحلهٔ حذفی"}</CardTitle>
+        <p className="text-xs leading-6 text-muted-foreground">
+          {chance ? "بعد از پایان بازی‌های همهٔ جدول‌ها ساخته می‌شود؛ جای هر نفر با نتیجهٔ جدول‌ها مشخص می‌شود." : "بر اساس جدول فعلی گروه‌ها؛ با ثبت نتایج تغییر می‌کند و بعد از پایان بازی‌های گروهی قطعی می‌شود."}
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {rounds.map((r, ri) => (
+          <div key={ri} className="space-y-1.5">
+            <p className="text-xs font-bold text-muted-foreground">{r.name}</p>
+            {r.matches.map((m, mi) => (
+              <div key={mi} className="flex items-center gap-2">
+                {cell(m.a)}
+                <span className="shrink-0 text-xs text-muted-foreground">با</span>
+                {cell(m.b)}
+              </div>
+            ))}
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Winners bracket + losers bracket + grand final of one double-elimination table. */
+function DoubleBracket({ matches, ...ctx }: Ctx & { matches: Match[] }) {
+  return (
+    <>
+      <EliminationSection title={STAGE_LABELS.WINNERS} matches={matches.filter((m) => m.stage === "WINNERS")} roundLabel={(r) => `دور ${fa(r)}`} {...ctx} />
+      <EliminationSection title={STAGE_LABELS.LOSERS} matches={matches.filter((m) => m.stage === "LOSERS")} roundLabel={(r) => `دور ${fa(r)}`} {...ctx} />
+      {matches.some((m) => m.stage === "GRAND_FINAL") ? (
+        <Card>
+          <CardHeader><CardTitle className="text-base">فینال بزرگ</CardTitle></CardHeader>
+          <CardContent className="flex flex-wrap gap-4">
+            {matches.filter((m) => m.stage === "GRAND_FINAL" || (m.stage === "GRAND_FINAL_RESET" && m.status !== "SKIPPED")).map((m) => (
+              <div key={m.id} className="space-y-1">
+                <p className="text-xs text-muted-foreground">{STAGE_LABELS[m.stage]}</p>
+                <MatchCard m={m} {...ctx} />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
+    </>
+  );
+}
+
 function StartKnockout({ t }: { t: TournamentView }) {
   const router = useRouter();
   const [pending, startTransition] = React.useTransition();
-  const left = t.matches.filter((m) => m.stage === "GROUP" && m.status === "PENDING").length;
+  const chance = t.format === "DOUBLE_ELIMINATION" && t.chanceCount > 1;
+  const left = t.matches.filter((m) => (chance ? m.groupIndex !== null : m.stage === "GROUP") && m.status === "PENDING").length;
   return (
     <Card>
       <CardContent className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm">{left > 0 ? `${fa(left)} بازی گروهی باقی مانده است.` : "همهٔ بازی‌های گروهی تمام شده‌اند."}</p>
+        <p className="text-sm">{left > 0 ? `${fa(left)} بازی ${chance ? "جدول‌ها" : "گروهی"} باقی مانده است.` : chance ? "همهٔ بازی‌های جدول‌ها تمام شده‌اند." : "همهٔ بازی‌های گروهی تمام شده‌اند."}</p>
         <Button
           disabled={left > 0}
           loading={pending}
           onClick={() =>
             startTransition(async () => {
               const res = await startKnockout(t.id);
-              if (!res.ok) return void toast.error(res.error);
-              toast.success(res.message);
+              if (!res.ok) return void flash("error", res.error);
+              flash("success", res.message);
               router.refresh();
             })
           }
         >
-          <Swords /> شروع مرحلهٔ حذفی
+          <Swords /> {chance ? "ساخت فینال قهرمانان" : "شروع مرحلهٔ حذفی"}
         </Button>
       </CardContent>
     </Card>
@@ -541,8 +662,8 @@ function ReportDialog({ m, names, onClose }: { m: Match; names: Map<string, stri
   function run(fn: () => Promise<{ ok: boolean; error?: string; message?: string }>, close = true) {
     startTransition(async () => {
       const res = await fn();
-      if (!res.ok) return void toast.error(res.error);
-      toast.success(res.message);
+      if (!res.ok) return void flash("error", res.error);
+      flash("success", res.message);
       if (close) onClose();
       router.refresh();
     });
@@ -679,8 +800,8 @@ function PlayerReportDialog({ m, names, mySlot, onClose }: { m: Match; names: Ma
   const run = (fn: () => Promise<{ ok: boolean; error?: string; message?: string }>) =>
     startTransition(async () => {
       const res = await fn();
-      if (!res.ok) return void toast.error(res.error);
-      toast.success(res.message);
+      if (!res.ok) return void flash("error", res.error);
+      flash("success", res.message);
       onClose();
       router.refresh();
     });

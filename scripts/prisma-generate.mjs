@@ -12,6 +12,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 const cli = path.join(path.dirname(createRequire(import.meta.url).resolve("prisma/package.json")), "build", "index.js");
+// `prisma generate` never connects to the database, but prisma.config.ts insists on a DATABASE_URL value.
+// Hosting build steps (Railway, CI…) often run `pnpm install` before the real variables exist → use a placeholder.
+process.env.DATABASE_URL ||= "postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder?schema=public";
+
 const generate = (env = {}) => spawnSync(process.execPath, [cli, "generate"], { stdio: "inherit", env: { ...process.env, ...env } }).status === 0;
 
 if (generate()) process.exit(0);

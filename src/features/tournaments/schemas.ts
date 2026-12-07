@@ -44,6 +44,10 @@ export const tournamentSchema = z
     advancePerGroup: optionalInt(1, 8, "تعداد صعودکننده از هر گروه باید بین ۱ و ۸ باشد"),
     /** Double elimination: grand final with reset, single game, or none. */
     grandFinal: z.enum(GRAND_FINAL_MODES).default("reset"),
+    /** Double elimination: false turns the losers bracket off (single-elimination bracket). */
+    losersBracket: z.boolean().default(true),
+    /** Double elimination «سهم» mode: number of parallel tables (1 = off). */
+    chanceCount: optionalInt(1, 8, "تعداد سهم باید بین ۱ تا ۸ باشد"),
     /** Round robin / groups: order of tiebreaks after points. */
     tiebreak: z.enum(TIEBREAKS).default("goal_difference"),
     /** Swiss: number of rounds (empty = automatic, log2 of players). */
@@ -71,6 +75,7 @@ export const tournamentSchema = z
       if (!v.advancePerGroup) ctx.addIssue({ code: "custom", path: ["advancePerGroup"], message: "تعداد صعودکننده از هر گروه را وارد کنید" });
       if (v.groupCount && v.advancePerGroup && v.groupCount * v.advancePerGroup < 2) ctx.addIssue({ code: "custom", path: ["advancePerGroup"], message: "حداقل ۲ نفر باید به مرحلهٔ حذفی صعود کنند" });
     }
+    if (v.format === "DOUBLE_ELIMINATION" && (v.chanceCount ?? 1) > 1 && !v.advancePerGroup) ctx.addIssue({ code: "custom", path: ["advancePerGroup"], message: "تعداد صعودکننده از هر جدول را وارد کنید" });
     if (v.reserveEnabled && v.entryFeeToman <= BigInt(0)) ctx.addIssue({ code: "custom", path: ["reserveEnabled"], message: "لیست رزرو با پرداخت به هزینهٔ ثبت‌نام آنلاین نیاز دارد" });
     if (v.entryFeeToman > BigInt(0) && !v.allowSelfRegistration) ctx.addIssue({ code: "custom", path: ["entryFeeToman"], message: "هزینهٔ آنلاین فقط وقتی معنا دارد که ثبت‌نام آنلاین باز باشد" });
     const opens = v.registrationOpensAt ? Date.parse(v.registrationOpensAt) : null;

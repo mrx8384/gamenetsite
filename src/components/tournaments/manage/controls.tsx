@@ -19,6 +19,7 @@ import {
   moveParticipant,
   reinstateParticipant,
   setParticipantCheckIn,
+  setParticipantChances,
   removeParticipant,
   resetTournament,
   setTournamentStatus,
@@ -108,7 +109,7 @@ export function StatusControls({ id, slug, status, participantCount, basePath, o
   );
 }
 
-type ManagedParticipant = { id: string; name: string; seed: number; userId: string | null; finalRank: number | null; checkedInAt: Date | null; disqualifiedAt: Date | null; members: string[] };
+type ManagedParticipant = { id: string; name: string; seed: number; chances?: number; userId: string | null; finalRank: number | null; checkedInAt: Date | null; disqualifiedAt: Date | null; members: string[] };
 
 export function ParticipantsManager({
   tournamentId,
@@ -121,6 +122,7 @@ export function ParticipantsManager({
   answers = {},
   questions = [],
   payment = {},
+  chanceCount = 1,
 }: {
   tournamentId: string;
   participants: ManagedParticipant[];
@@ -137,6 +139,8 @@ export function ParticipantsManager({
   questions?: { label: string; required: boolean }[];
   /** Fee status per participant id. */
   payment?: Record<string, { paidOnline: boolean; settled: boolean }>;
+  /** «سهم» mode: number of tables (1 = off). */
+  chanceCount?: number;
 }) {
   const { pending, run, router } = useAction();
   const [dq, setDq] = React.useState<ManagedParticipant | null>(null);
@@ -144,6 +148,8 @@ export function ParticipantsManager({
   const extraMembers = teamSize ? teamSize - 1 : 0;
   const [members, setMembers] = React.useState<string[]>(() => Array.from({ length: extraMembers }, () => ""));
   const [qa, setQa] = React.useState<string[]>(() => questions.map(() => ""));
+  const [newChances, setNewChances] = React.useState(1);
+  const chanceOptions = Array.from({ length: chanceCount }, (_, i) => i + 1);
   const missing = (id: string) => questions.some((q) => q.required && !answers[id]?.some((x) => x.q === q.label && x.a));
   const fa = (n: number) => n.toLocaleString("fa-IR");
   return (
@@ -154,8 +160,9 @@ export function ParticipantsManager({
           className="grid gap-2 rounded-xl border p-3"
           onSubmit={(e) => {
             e.preventDefault();
-            run(() => addParticipant(tournamentId, { name, members, answers: qa }), () => {
+            run(() => addParticipant(tournamentId, { name, members, answers: qa, chances: newChances }), () => {
               setName("");
+              setNewChances(1);
               setMembers((m) => m.map(() => ""));
               setQa((q) => q.map(() => ""));
             });
@@ -170,6 +177,14 @@ export function ParticipantsManager({
             <Input key={q.label} aria-label={q.label} placeholder={`${q.label}${q.required ? " *" : " (اختیاری)"}`} value={qa[i] ?? ""} maxLength={500} required={q.required} onChange={(e) => setQa((x) => x.map((y, j) => (j === i ? e.target.value : y)))} />
           ))}
           {questions.some((q) => q.required) ? <p className="text-xs text-muted-foreground">موارد ستاره‌دار اجباری‌اند، مثل ثبت‌نام آنلاین.</p> : null}
+          {chanceCount > 1 ? (
+            <label className="flex items-center gap-2 text-sm">
+              تعداد سهم
+              <select aria-label="تعداد سهم" value={newChances} onChange={(e) => setNewChances(Number(e.target.value))} className="rounded-lg border bg-surface px-2 py-1.5">
+                {chanceOptions.map((n) => <option key={n} value={n}>{fa(n)}</option>)}
+              </select>
+            </label>
+          ) : null}
           <Button type="submit" variant="strong" className="justify-self-start" disabled={!name.trim() || pending}><UserPlus /> افزودن</Button>
         </form>
         <BulkAdd tournamentId={tournamentId} free={max ? Math.max(0, max - participants.length) : null} />
@@ -198,6 +213,24 @@ export function ParticipantsManager({
                 {missing(p.id) ? <p className="text-xs font-bold text-warning">اطلاعات ناقص — با دکمهٔ ویرایش کامل کنید</p> : null}
               </div>
               <EditParticipantButton participant={p} teamSize={teamSize} questions={questions} answers={answers[p.id]} />
+              {chanceCount > 1 ? (
+                editable ? (
+                  <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                    سهم
+                    <select
+                      aria-label={`تعداد سهم ${p.name}`}
+                      value={p.chances ?? 1}
+                      disabled={pending}
+                      onChange={(e) => run(() => setParticipantChances(p.id, Number(e.target.value)))}
+                      className="rounded-lg border bg-surface px-1.5 py-1 text-sm text-foreground"
+                    >
+                      {chanceOptions.map((n) => <option key={n} value={n}>{fa(n)}</option>)}
+                    </select>
+                  </label>
+                ) : (
+                  <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground">{fa(p.chances ?? 1)} سهم</span>
+                )
+              ) : null}
               {payment[p.id]?.paidOnline ? (
                 <span className="rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success">پرداخت آنلاین</span>
               ) : (

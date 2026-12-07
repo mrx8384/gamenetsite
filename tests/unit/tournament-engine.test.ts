@@ -16,8 +16,7 @@ import {
   seedOrder,
   singleElimination,
   standings,
-  toLive,
-} from "@/features/tournaments/engine";
+  toLive, chanceTables, separateSelfMatches } from "@/features/tournaments/engine";
 
 const players = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
 
@@ -229,5 +228,25 @@ describe("labels", () => {
     expect(eliminationRoundName(3, 3)).toBe("فینال");
     expect(eliminationRoundName(2, 3)).toBe("نیمه‌نهایی");
     expect(eliminationRoundName(1, 3)).toBe("یک‌چهارم نهایی");
+  });
+});
+
+describe("chance tables («سهم» mode)", () => {
+  it("builds one double-elimination table per chance with prefixed keys and group index", () => {
+    const specs = chanceTables([["a", "b", "c", "d"], ["a", "b"], ["a"]]);
+    const t0 = specs.filter((m) => m.groupIndex === 0);
+    const t1 = specs.filter((m) => m.groupIndex === 1);
+    expect(t0.length).toBeGreaterThan(0);
+    expect(t1.length).toBeGreaterThan(0);
+    expect(specs.some((m) => m.groupIndex === 2)).toBe(false); // one player: no matches
+    expect(t0.every((m) => m.key.startsWith("T0:") && (!m.next || m.next.key.startsWith("T0:")) && (!m.loser || m.loser.key.startsWith("T0:")))).toBe(true);
+    expect(new Set(specs.map((m) => m.key)).size).toBe(specs.length);
+  });
+
+  it("never pairs a person with themself in the first round of the champions' final", () => {
+    const specs = knockoutSeeds([["a", "b"], ["a", "c"]]);
+    const bracket = separateSelfMatches(singleElimination(specs));
+    const first = bracket.filter((m) => m.round === 1 && m.stage === "WINNERS");
+    expect(first.every((m) => !m.player1 || m.player1 !== m.player2)).toBe(true);
   });
 });

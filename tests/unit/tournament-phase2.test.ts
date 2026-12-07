@@ -183,6 +183,8 @@ describe("form schema", () => {
   it("defaults and ranges", () => {
     const v = tournamentSchema.parse(base);
     expect(v.grandFinal).toBe("reset");
+    expect(v.losersBracket).toBe(true);
+    expect(tournamentSchema.parse({ ...base, losersBracket: false }).losersBracket).toBe(false);
     expect(v.tiebreak).toBe("goal_difference");
     expect(v.swissRounds).toBeUndefined();
     expect(tournamentSchema.parse({ ...base, swissRounds: "۵" }).swissRounds).toBe(5);

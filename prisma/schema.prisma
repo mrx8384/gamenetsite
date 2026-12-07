@@ -841,6 +841,10 @@ model Tournament {
   entryFeeNote          String?          @db.VarChar(200)
   /// Double elimination: "reset" (second final if the losers-bracket player wins), "single" or "none".
   grandFinal            String           @default("reset") @db.VarChar(10)
+  /// Double elimination: false = no losers bracket (a single-elimination bracket is played instead).
+  losersBracket         Boolean          @default(true)
+  /// Double elimination «سهم» mode: number of parallel double-elimination tables (1 = off). Table k holds players with chances > k.
+  chanceCount           Int              @default(1)
   /// Round robin / groups tie-break after points: "goal_difference" or "head_to_head".
   tiebreak              String           @default("goal_difference") @db.VarChar(20)
   /// Swiss: number of rounds (empty = ⌈log2 n⌉).
@@ -919,6 +923,8 @@ model TournamentParticipant {
   disqualifiedAt DateTime?
   /// Organizer marked the entry fee as settled (manually added players who pay in person).
   settledAt      DateTime?
+  /// «سهم» mode: how many chances (tables) this player bought.
+  chances        Int       @default(1)
   /// Team members (team tournaments; the participant name is the team name).
   members        String[]  @default([])
   /// Answers to the sign-up questions: [{ q, a }] (visible to organizers only).
@@ -967,6 +973,8 @@ model TournamentEntry {
   note            String?               @db.VarChar(300)
   /// "PARTICIPANT" (joins on payment) or "RESERVE" (paid reserve; joins only when the organizer puts them in).
   kind            String                @default("PARTICIPANT") @db.VarChar(12)
+  /// Chances bought with this registration (copied to the participant).
+  chances         Int                   @default(1)
   /// Copied to the participant after payment.
   members         String[]              @default([])
   answers         Json?

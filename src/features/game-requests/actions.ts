@@ -44,8 +44,12 @@ export async function submitGameRequest(input: unknown): Promise<ActionResult<{ 
   if (website || (startedAt > 0 && Date.now() - startedAt < 2000)) return ok({ code: newGameRequestCode() });
 
   const { ip } = await getRequestInfo();
-  const [byIp, byDay] = await Promise.all([rateLimit(`game-request:ip:${ip}`, 6, 60 * 60), rateLimit(`game-request:day:${ip}`, 20, 24 * 60 * 60)]);
-  if (!byIp.allowed || !byDay.allowed) return fail(RATE_LIMIT_ERROR);
+  const [byIp, byDay, byUser] = await Promise.all([
+    rateLimit(`game-request:ip:${ip}`, 6, 60 * 60),
+    rateLimit(`game-request:day:${ip}`, 20, 24 * 60 * 60),
+    rateLimit(`game-request:user:${user.id}`, 10, 24 * 60 * 60),
+  ]);
+  if (!byIp.allowed || !byDay.allowed || !byUser.allowed) return fail(RATE_LIMIT_ERROR);
 
   const games = await db.catalogGame.findMany({ where: { id: { in: gameIds } }, select: { id: true, name: true, platform: true, imageId: true } });
   if (games.length === 0) return fail("بازی‌های انتخاب‌شده دیگر در کاتالوگ نیستند. لطفاً دوباره انتخاب کنید.");
@@ -76,7 +80,10 @@ export async function submitGameRequest(input: unknown): Promise<ActionResult<{ 
         url: `${env.APP_URL.replace(/\/+$/, "")}/admin/game-requests?q=${code}`,
       });
       after(() => notifyBaleGroup("gameRequests", text));
-      after(() => sendGameRequestSms("received", contact.phone, code)); // SMS template 1 to the customer
+      // SMS template 1 to the customer — the mobile is typed in the form, so cap it per number
+      // (otherwise the form could be used to SMS-bomb a stranger and burn SMS credit).
+      const smsAllowed = (await rateLimit(`game-request:sms:${contact.phone}`, 3, 24 * 60 * 60)).allowed;
+      if (smsAllowed) after(() => sendGameRequestSms("received", contact.phone, code));
       return ok({ code }, "لیست بازی‌های شما برای پشتیبانی ارسال شد.");
     } catch (error) {
       if (isUniqueViolation(error)) continue; // code collision: try another

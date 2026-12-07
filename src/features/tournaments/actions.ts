@@ -68,7 +68,7 @@ function toData(v: ReturnType<typeof tournamentSchema.parse>) {
     thirdPlaceMatch: v.thirdPlaceMatch,
     doubleRoundRobin: v.doubleRoundRobin,
     groupCount: v.format === "GROUPS_KNOCKOUT" ? (v.groupCount ?? null) : null,
-    advancePerGroup: v.format === "GROUPS_KNOCKOUT" ? (v.advancePerGroup ?? null) : null,
+    advancePerGroup: v.format === "GROUPS_KNOCKOUT" || (v.format === "DOUBLE_ELIMINATION" && (v.chanceCount ?? 1) > 1) ? (v.advancePerGroup ?? null) : null,
     teamSize: v.teamSize ?? null,
     signupQuestions: v.signupQuestions,
     allowPlayerReports: v.allowPlayerReports,
@@ -76,6 +76,8 @@ function toData(v: ReturnType<typeof tournamentSchema.parse>) {
     waitlistEnabled: v.waitlistEnabled,
     reserveEnabled: v.reserveEnabled,
     grandFinal: v.grandFinal,
+    losersBracket: v.losersBracket,
+    chanceCount: v.format === "DOUBLE_ELIMINATION" ? (v.chanceCount ?? 1) : 1,
     tiebreak: v.tiebreak,
     swissRounds: v.format === "SWISS" ? (v.swissRounds ?? null) : null,
     leaderboardRounds: v.format === "LEADERBOARD" ? (v.leaderboardRounds ?? 1) : null,
@@ -108,7 +110,7 @@ export async function updateTournament(id: string, input: unknown): Promise<Acti
   const started = t.status === "IN_PROGRESS" || t.status === "COMPLETED";
   if (started) {
     // Structure is locked once the bracket exists; only descriptive fields can change.
-    const locked = ["format", "thirdPlaceMatch", "doubleRoundRobin", "groupCount", "advancePerGroup", "pointsWin", "pointsDraw", "pointsLoss", "grandFinal", "tiebreak", "swissRounds"] as const;
+    const locked = ["format", "thirdPlaceMatch", "doubleRoundRobin", "groupCount", "advancePerGroup", "pointsWin", "pointsDraw", "pointsLoss", "grandFinal", "losersBracket", "chanceCount", "tiebreak", "swissRounds"] as const;
     for (const k of locked) if (data[k] !== t[k]) return fail("بعد از شروع تورنومنت، نوع جدول و امتیازها قابل تغییر نیست. برای تغییر، جدول را بازنشانی کنید.");
   }
   // Leaderboard rounds can grow while it runs (organizer adds columns); never shrink below that.
@@ -214,14 +216,32 @@ export async function addParticipant(tournamentId: string, input: unknown): Prom
   const n = { data: parsed.data.name };
   const count = await db.tournamentParticipant.count({ where: { tournamentId } });
   if (r.t.maxParticipants && count >= r.t.maxParticipants) return fail("ظرفیت تورنومنت تکمیل است.");
+  // «سهم» mode: the organizer can give a hand-added player several chances (paid in person).
+  const rawChances = typeof input === "object" && input !== null ? Number((input as { chances?: unknown }).chances) : 1;
+  const chances = Number.isInteger(rawChances) ? Math.min(Math.max(rawChances, 1), r.t.chanceCount) : 1;
   try {
-    await db.tournamentParticipant.create({ data: { tournamentId, name: n.data, seed: count + 1, members: parsed.data.members, answers: parsed.data.answers } });
+    await db.tournamentParticipant.create({ data: { tournamentId, name: n.data, seed: count + 1, chances, members: parsed.data.members, answers: parsed.data.answers } });
   } catch (e) {
     if (isUniqueViolation(e)) return fail("شرکت‌کننده‌ای با این نام وجود دارد.", { name: "این نام قبلاً ثبت شده است." });
     throw e;
   }
   changed(user.id, "participant_added", tournamentId, { name: n.data });
   return ok(undefined, "شرکت‌کننده اضافه شد.");
+}
+
+/** «سهم» mode, before the start: sets how many chances (tables) a player has (hand-added players, admitted reserves…). */
+export async function setParticipantChances(participantId: unknown, chances: unknown): Promise<ActionResult<undefined>> {
+  const user = await actor();
+  const p = typeof participantId === "string" ? await db.tournamentParticipant.findUnique({ where: { id: participantId }, select: { id: true, tournamentId: true, name: true } }) : null;
+  if (!user || !p) return fail(DENIED);
+  const r = await editableParticipants(user, p.tournamentId);
+  if ("error" in r) return fail(r.error ?? DENIED);
+  if (r.t.chanceCount <= 1) return fail("این تورنومنت حالت سهم ندارد.");
+  const n = typeof chances === "number" ? chances : Number(chances);
+  if (!Number.isInteger(n) || n < 1 || n > r.t.chanceCount) return fail(`تعداد سهم باید بین ۱ تا ${r.t.chanceCount} باشد.`);
+  await db.tournamentParticipant.update({ where: { id: p.id }, data: { chances: n } });
+  changed(user.id, "participant_chances", p.tournamentId, { name: p.name, chances: n });
+  return ok(undefined, `«${p.name}» ${n.toLocaleString("fa-IR")} سهم دارد.`);
 }
 
 export interface BulkAddResult {
@@ -396,14 +416,17 @@ export async function registerForTournament(tournamentId: string, input: unknown
   if (!user) return fail("برای ثبت‌نام ابتدا وارد حساب کاربری شوید.");
   if (typeof tournamentId !== "string") return fail("درخواست نامعتبر است.");
   if (!(await rateLimit(`tournament-register:${user.id}`, 20, 60 * 60)).allowed) return fail(RATE_LIMIT_ERROR);
-  const info = await db.tournament.findUnique({ where: { id: tournamentId }, select: { entryFee: true, teamSize: true, signupQuestions: true } });
+  const info = await db.tournament.findUnique({ where: { id: tournamentId }, select: { entryFee: true, teamSize: true, signupQuestions: true, chanceCount: true } });
   if (!info) return fail("ثبت‌نام این تورنومنت باز نیست.");
   const parsed = signupSchema({ teamSize: info.teamSize, questions: readSignupQuestions(info.signupQuestions) }).safeParse(typeof input === "string" ? { name: input } : input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "اطلاعات نامعتبر است.", zodFieldErrors(parsed.error.issues));
   const signup: Signup = parsed.data;
   if (info.entryFee > BigInt(0)) {
     const raw = typeof input === "object" && input !== null ? (input as { discountCode?: unknown }).discountCode : undefined;
-    return registerPaid(user, tournamentId, signup, typeof raw === "string" ? raw.trim().slice(0, 40) : "");
+    // «سهم» mode: the player buys 1..chanceCount chances (each one is a place in another table).
+    const rawChances = typeof input === "object" && input !== null ? Number((input as { chances?: unknown }).chances) : 1;
+    const chances = Number.isInteger(rawChances) ? Math.min(Math.max(rawChances, 1), info.chanceCount) : 1;
+    return registerPaid(user, tournamentId, signup, typeof raw === "string" ? raw.trim().slice(0, 40) : "", chances);
   }
   let waitlisted = false;
   try {
@@ -443,7 +466,7 @@ export async function registerForTournament(tournamentId: string, input: unknown
  * Registration with an online fee: holds a place for ENTRY_PAYMENT_MINUTES and sends the player to the
  * gateway. The participant is added only when the payment is confirmed (see entries.ts).
  */
-async function registerPaid(user: { id: string; role: string; phone: string | null }, tournamentId: string, signup: Signup, discountCode = ""): Promise<ActionResult<{ redirectTo?: string }>> {
+async function registerPaid(user: { id: string; role: string; phone: string | null }, tournamentId: string, signup: Signup, discountCode = "", chances = 1): Promise<ActionResult<{ redirectTo?: string }>> {
   const name = signup.name;
   const provider = (await getPaymentProvider());
   if (!provider) return fail("پرداخت آنلاین در حال حاضر فعال نیست؛ برای ثبت‌نام با برگزارکننده تماس بگیرید.");
@@ -466,13 +489,15 @@ async function registerPaid(user: { id: string; role: string; phone: string | nu
         (await tx.tournamentParticipant.findFirst({ where: { tournamentId, name }, select: { id: true } })) ??
         (await tx.tournamentEntry.findFirst({ where: { tournamentId, name, status: "AWAITING_PAYMENT", paymentDeadline: { gt: new Date() } }, select: { id: true } }));
       if (clash) throw new service.TournamentError("این نام قبلاً ثبت شده است؛ نام دیگری انتخاب کنید.");
-      let amount = t.entryFee;
+      const chanceCount = Math.min(Math.max(chances, 1), t.chanceCount);
+      const total = t.entryFee * BigInt(chanceCount);
+      let amount = total;
       let discountUse: { codeId: string; amount: bigint } | null = null;
       if (discountCode) {
         try {
-          const d = await lockDiscount(tx, { code: discountCode, scope: "TOURNAMENT", amount: t.entryFee, userId: user.id });
-          const off = capForGateway(t.entryFee, d.discount);
-          amount = t.entryFee - off;
+          const d = await lockDiscount(tx, { code: discountCode, scope: "TOURNAMENT", amount: total, userId: user.id });
+          const off = capForGateway(total, d.discount);
+          amount = total - off;
           discountUse = { codeId: d.id, amount: off };
         } catch (e) {
           if (e instanceof DiscountError) throw new service.TournamentError(`کد تخفیف: ${e.message}`);
@@ -489,6 +514,7 @@ async function registerPaid(user: { id: string; role: string; phone: string | nu
           members: signup.members,
           answers: signup.answers,
           amount,
+          chances: chanceCount,
           paymentId: payment.id,
           isTest: provider.testMode === true,
           paymentDeadline: new Date(Date.now() + ENTRY_PAYMENT_MINUTES * 60_000),
@@ -504,7 +530,7 @@ async function registerPaid(user: { id: string; role: string; phone: string | nu
   }
   changed(user.id, "payment_started", tournamentId, { entryId: created.entryId });
   try {
-    const redirectTo = await openGatewayPayment(created.paymentId, { amount: created.amount, description: `ثبت‌نام تورنومنت ${created.tournamentName} — ${name}`, mobile: user.phone });
+    const redirectTo = await openGatewayPayment(created.paymentId, { amount: created.amount, description: `ثبت‌نام تورنومنت ${created.tournamentName} — ${name}${chances > 1 ? ` (${chances} سهم)` : ""}`, mobile: user.phone });
     return ok({ redirectTo });
   } catch (e) {
     console.error("[tournaments] payment start failed", e);

@@ -6,6 +6,7 @@ import { Popover as PopoverPrimitive } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { JALALI_MONTHS, JALALI_WEEKDAYS_SHORT, jalaliMonthLength, persianWeekday, toGregorian, toJalali } from "@/lib/jalali";
 import { cn } from "@/lib/utils";
+import { usePortalContainer } from "./portal-container";
 
 /**
  * Date + time picker on the Persian (Shamsi) calendar. The value stays the plain local string
@@ -55,6 +56,7 @@ export function formatJalaliLocal(value: string): string | null {
 
 export function JalaliDateTimeInput({ id, value, onChange, placeholder = "انتخاب تاریخ و ساعت", defaultTime = "18:00", className, ...aria }: Props) {
   const [open, setOpen] = React.useState(false);
+  const portalContainer = usePortalContainer();
   const label = formatJalaliLocal(value);
   return (
     <div className={cn("flex gap-2", className)}>
@@ -74,7 +76,7 @@ export function JalaliDateTimeInput({ id, value, onChange, placeholder = "انت
             <span className="truncate">{label ?? placeholder}</span>
           </button>
         </PopoverPrimitive.Trigger>
-        <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Portal container={portalContainer}>
           <PopoverPrimitive.Content align="start" sideOffset={6} className="z-50 w-72 rounded-xl border bg-surface p-3 shadow-lg outline-none" dir="rtl">
             {open ? <Calendar value={value} defaultTime={defaultTime} onChange={onChange} onDone={() => setOpen(false)} /> : null}
           </PopoverPrimitive.Content>

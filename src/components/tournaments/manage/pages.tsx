@@ -101,6 +101,8 @@ function formValues(t: TournamentView): TournamentFormValues {
     pointsDraw: String(t.pointsDraw),
     pointsLoss: String(t.pointsLoss),
     grandFinal: t.grandFinal,
+    losersBracket: t.losersBracket,
+    chanceCount: t.chanceCount.toString(),
     tiebreak: t.tiebreak,
     swissRounds: t.swissRounds ? String(t.swissRounds) : "",
     leaderboardRounds: String(t.leaderboardRounds ?? 1),
@@ -121,7 +123,7 @@ export async function ManageTournament({ id, user, basePath }: { id: string; use
   const priv = await getTournamentPrivate(t.id);
   const started = t.status === "IN_PROGRESS" || t.status === "COMPLETED";
   const editable = t.status === "DRAFT" || t.status === "REGISTRATION";
-  const preview = editable ? startPreview(t, t.participants.map((p) => p.id)) : null;
+  const preview = editable ? startPreview(t, t.participants.map((p) => p.id), Object.fromEntries(t.participants.map((p) => [p.id, p.chances]))) : null;
   return (
     <div className="space-y-6">
       <div className="space-y-3">
@@ -137,7 +139,7 @@ export async function ManageTournament({ id, user, basePath }: { id: string; use
         <section className="space-y-3" aria-labelledby="board-title">
           <h2 id="board-title" className="text-lg font-bold">جدول و نتایج</h2>
           <p className="text-sm text-muted-foreground">{t.format === "LEADERBOARD" ? "امتیاز هر نفر را در خانهٔ هر دور وارد کنید." : "برای ثبت یا اصلاح نتیجه روی هر بازی کلیک کنید."}</p>
-          <TournamentBoard t={t} manage />
+          <TournamentBoard t={t} manage tools />
         </section>
       ) : null}
       {owner ? <TournamentEntriesCard tournamentId={t.id} isAdmin={user.role === "ADMIN"} /> : null}
@@ -145,7 +147,7 @@ export async function ManageTournament({ id, user, basePath }: { id: string; use
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <Card>
           <CardHeader><CardTitle className="text-base">شرکت‌کنندگان</CardTitle></CardHeader>
-          <CardContent><ParticipantsManager tournamentId={t.id} participants={t.participants} editable={editable} max={t.maxParticipants} checkIn={t.checkInMinutes !== null} inProgress={t.status === "IN_PROGRESS"} teamSize={t.teamSize} answers={priv.answers} questions={t.signupQuestions} payment={priv.payment} /></CardContent>
+          <CardContent><ParticipantsManager tournamentId={t.id} participants={t.participants} editable={editable} max={t.maxParticipants} checkIn={t.checkInMinutes !== null} inProgress={t.status === "IN_PROGRESS"} teamSize={t.teamSize} answers={priv.answers} questions={t.signupQuestions} payment={priv.payment} chanceCount={t.chanceCount} /></CardContent>
         </Card>
         <div className="space-y-6">
           {owner ? (

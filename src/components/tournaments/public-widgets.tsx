@@ -31,6 +31,8 @@ export function RegistrationBox({
   entryName,
   slug,
   feeLabel,
+  chanceCount = 1,
+  feePerChanceToman = 0,
   paid = false,
   checkIn,
   teamSize = null,
@@ -46,6 +48,9 @@ export function RegistrationBox({
   slug: string;
   /** e.g. «۵۰٬۰۰۰ تومان» when registration is paid online. */
   feeLabel?: string;
+  /** «سهم» mode: how many chances (tables) can be bought; 1 = off. */
+  chanceCount?: number;
+  feePerChanceToman?: number;
   /** The player paid online (withdrawing goes through support). */
   paid?: boolean;
   /** Check-in state when the tournament uses check-in. */
@@ -61,6 +66,9 @@ export function RegistrationBox({
   const [answers, setAnswers] = React.useState<string[]>(() => questions.map(() => ""));
   const [error, setError] = React.useState<string | null>(null);
   const [discountCode, setDiscountCode] = React.useState("");
+  const [chances, setChances] = React.useState(1);
+  const chanceMode = chanceCount > 1 && !!feeLabel && state === "open";
+  const totalLabel = chanceMode ? `${(feePerChanceToman * chances).toLocaleString("fa-IR")} تومان` : feeLabel;
   const [pending, startTransition] = React.useTransition();
 
   if (state === "guest") {
@@ -151,7 +159,7 @@ export function RegistrationBox({
       onSubmit={(e) => {
         e.preventDefault();
         startTransition(async () => {
-          const res = state === "reserve" ? await registerReserve(tournamentId, { name, members, answers }) : await registerForTournament(tournamentId, { name, members, answers, discountCode });
+          const res = state === "reserve" ? await registerReserve(tournamentId, { name, members, answers }) : await registerForTournament(tournamentId, { name, members, answers, discountCode, chances: chanceMode ? chances : 1 });
           if (!res.ok) {
             setError(res.error);
             return void toast.error(res.error);
@@ -184,13 +192,26 @@ export function RegistrationBox({
         </div>
       ))}
       {questions.length ? <p className="text-xs text-muted-foreground">پاسخ‌ها فقط به برگزارکننده نمایش داده می‌شود.</p> : null}
+      {chanceMode ? (
+        <fieldset className="grid gap-1.5">
+          <legend className="mb-1 text-sm font-medium">تعداد سهم</legend>
+          <div className="flex flex-wrap gap-2">
+            {Array.from({ length: chanceCount }, (_, i) => i + 1).map((n) => (
+              <button key={n} type="button" aria-pressed={chances === n} onClick={() => setChances(n)} className={chances === n ? "rounded-lg border border-primary bg-primary/10 px-3 py-1.5 text-sm font-bold" : "rounded-lg border px-3 py-1.5 text-sm"}>
+                {n.toLocaleString("fa-IR")} سهم
+              </button>
+            ))}
+          </div>
+          <p className="text-xs leading-6 text-muted-foreground">هر سهم شما را در یک جدول حذفی دوباخت جداگانه قرار می‌دهد؛ هزینهٔ هر سهم {feeLabel} است. سهم را فقط همین‌جا هنگام ثبت‌نام می‌توانید بخرید.</p>
+        </fieldset>
+      ) : null}
       {feeLabel && state !== "reserve" && state !== "waitlist" ? (
         <div className="grid gap-1.5">
           <Label htmlFor="reg-discount">کد تخفیف (اختیاری)</Label>
           <Input id="reg-discount" dir="ltr" className="font-mono" value={discountCode} onChange={(e) => setDiscountCode(e.target.value)} maxLength={40} autoComplete="off" />
         </div>
       ) : null}
-      <Button type="submit" loading={pending}>{state === "reserve" ? `رزرو و پرداخت ${feeLabel}` : state === "waitlist" ? "ثبت در لیست انتظار" : feeLabel ? `ثبت‌نام و پرداخت ${feeLabel}` : "ثبت‌نام"}</Button>
+      <Button type="submit" loading={pending}>{state === "reserve" ? `رزرو و پرداخت ${feeLabel}` : state === "waitlist" ? "ثبت در لیست انتظار" : feeLabel ? `ثبت‌نام و پرداخت ${totalLabel}` : "ثبت‌نام"}</Button>
       {feeLabel ? <p className="text-xs leading-6 text-muted-foreground">هزینهٔ ثبت‌نام آنلاین پرداخت می‌شود؛ بعد از پرداخت، نام شما به فهرست شرکت‌کنندگان اضافه می‌شود.</p> : null}
       {error ? <p id="reg-error" role="alert" className="text-xs font-medium text-destructive">{error}</p> : null}
     </form>

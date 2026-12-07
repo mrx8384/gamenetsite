@@ -8,7 +8,7 @@ import { hiddenFromPublic, type GRAND_FINAL_MODES, type TIEBREAKS, type Tourname
 
 const include = {
   organizer: { select: { role: true, name: true, partnerProfile: { select: { businessName: true } } } },
-  participants: { orderBy: [{ seed: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, seed: true, groupIndex: true, finalRank: true, userId: true, checkedInAt: true, disqualifiedAt: true, members: true } },
+  participants: { orderBy: [{ seed: "asc" }, { createdAt: "asc" }], select: { id: true, name: true, seed: true, chances: true, groupIndex: true, finalRank: true, userId: true, checkedInAt: true, disqualifiedAt: true, members: true } },
   matches: {
     orderBy: { number: "asc" },
     select: { id: true, stage: true, round: true, position: true, groupIndex: true, number: true, player1Id: true, player2Id: true, player1Bye: true, player2Bye: true, score1: true, score2: true, winnerSlot: true, status: true, note: true, setScores: true, forfeit: true, underwayAt: true, station: true, scheduledAt: true, nextMatchId: true, nextSlot: true, claimBySlot: true, claimScore1: true, claimScore2: true, claimWinnerSlot: true, claimSetScores: true, claimNote: true, claimAt: true },
@@ -48,6 +48,9 @@ export interface TournamentView {
   pointsLoss: number;
   knockoutStarted: boolean;
   grandFinal: (typeof GRAND_FINAL_MODES)[number];
+  losersBracket: boolean;
+  /** «سهم» mode: number of parallel tables (1 = off). */
+  chanceCount: number;
   tiebreak: (typeof TIEBREAKS)[number];
   /** Swiss: planned rounds (null = automatic). */
   swissRounds: number | null;
@@ -105,6 +108,8 @@ function toView(t: Row): TournamentView {
     pointsLoss: t.pointsLoss,
     knockoutStarted: t.knockoutStarted,
     grandFinal: (t.grandFinal === "single" || t.grandFinal === "none" ? t.grandFinal : "reset"),
+    losersBracket: t.losersBracket,
+    chanceCount: t.chanceCount,
     tiebreak: t.tiebreak === "head_to_head" ? "head_to_head" : "goal_difference",
     swissRounds: t.swissRounds,
     leaderboardRounds: t.leaderboardRounds,

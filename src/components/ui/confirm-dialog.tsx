@@ -5,6 +5,7 @@ import { AlertDialog } from "radix-ui";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { dialogContentClassName, overlayClassName } from "./dialog";
+import { usePortalContainer } from "./portal-container";
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -42,9 +43,10 @@ export function ConfirmDialog({
     }
   }
 
+  const container = usePortalContainer();
   return (
     <AlertDialog.Root open={open} onOpenChange={(v) => !pending && onOpenChange(v)}>
-      <AlertDialog.Portal>
+      <AlertDialog.Portal container={container}>
         <AlertDialog.Overlay className={overlayClassName} />
         <AlertDialog.Content className={cn(dialogContentClassName, "max-w-md")}>
           <div className="flex flex-col gap-1.5 text-start">

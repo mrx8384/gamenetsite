@@ -1,5 +1,65 @@
 # Progress Log
 
+## 2026-12-06 (90) — Security review + game-list SMS abuse limits
+
+- Reviewed the code for security problems. Good: sessions (`__Host-` httpOnly cookie, DB sessions), password hashing (argon2), rate limits in PostgreSQL on login / OTP / register / reset / support / game lists, tagged-template raw SQL only (no injection), rich text sanitized on the server, API keys stored hashed, uploads re-encoded through sharp, strict CSP, admin routes check the role on the server.
+- Fixed: the game-list SMS (PROGRESS 79) sent to the mobile typed in the form, so a logged-in user could SMS a stranger repeatedly. Now: max 10 lists per account per day and max 3 «received» SMS per mobile number per day (the list itself is still saved).
+- Still to check on the live server (not code): the ArvanCloud real-IP step in `docs/DEPLOYMENT.md` §5b must be done, otherwise every rate limit sees the CDN's IP.
+
+## 2026-12-05 (89) — Knockout preview while the group stage is running (owner request)
+
+- Groups + knockout (and the «سهم» champions' final): while the tournament is in progress and the knockout is not built yet, the board shows «پیش‌نمایش مرحلهٔ حذفی» under the group tables — who would meet whom. In groups mode the names are the CURRENT group leaders from the standings so far (marked «فعلاً», e.g. «علی · اول گروه A (فعلاً)») and update with every result; groups with no finished match show only place labels. In «سهم» mode (double-elimination tables) it shows place labels («اول جدول ۱»). Visible to everyone (organizer, players, TV view); the organizer still sees the «شروع مرحلهٔ حذفی» button above it.
+- Code: `preview.ts` (`knockoutFromLabels`, `placeLabel`), `board.tsx` (`KnockoutPreviewCard`); test added. No migration. Verified: syntax check only — run `pnpm check`.
+
+## 2026-12-05 (88) — Start preview: group fixtures, no empty bye-vs-bye matches
+
+- For «گروهی + حذفی» the preview now also lists each group's fixtures (week by week) between the groups and the knockout bracket. Matches where both sides would be byes (double elimination, small fields) are no longer listed. Test updated.
+
+## 2026-12-05 (87) — Enter results while the tournament board is full screen (owner request)
+
+- Cause: in full screen (`requestFullscreen` on the board) the browser draws only that element, but the result dialog, its date picker and toasts were rendered into `<body>`, so tapping a match did nothing visible. Fix: new `components/ui/portal-container.tsx` (context); the full-screen board provides itself as the portal container, and `Dialog`, `ConfirmDialog` and `JalaliDateTimeInput` portal into it. Success / error messages are shown as a banner inside the board while full screen (toasts stay for the normal view).
+- The organizer's board (admin and partner tournament page) now also has the «نمایش تلویزیون (تمام‌صفحه)» and print buttons (`tools`). Players' result reports on the public page work in full screen too.
+- Verified: syntax check only (no dependencies here); test: open a tournament board → full screen → tap «ثبت نتیجه» on a match → dialog appears inside → save → banner shows → bracket updates.
+
+## 2026-12-05 (86) — «شانس» renamed to «سهم» in the UI (owner request)
+
+- Every user-facing text and doc of the double-elimination chances feature now says «سهم» (تعداد سهم، جدول سهم ۱، «× سهم»، «۳ سهم»…). Code names (`chanceCount`, `chances`, `chanceTables`) and the DB columns are unchanged, so no migration. Older entries above still use the word «شانس» in their text only as history — it means the same thing as «سهم».
+
+## 2026-12-05 (85) — `pnpm install` no longer fails without DATABASE_URL
+
+- Railway's build ran `pnpm install` (→ `postinstall` → `scripts/prisma-generate.mjs`) before any variables were set and failed with «Cannot resolve environment variable: DATABASE_URL». `prisma generate` does not connect to the database, so the script now falls back to a placeholder URL when `DATABASE_URL` is empty. The real `DATABASE_URL` is still required at run time (`pnpm db:deploy`, `pnpm start`).
+
+## 2026-12-05 (84) — GitHub Actions «Check» workflow
+
+- New `.github/workflows/check.yml`: on every push / pull request (or manually: Actions → Check → Run workflow) GitHub installs the project, applies the migrations to a throw-away PostgreSQL 16, then runs typecheck, lint, unit tests and `pnpm build`. Lets the owner test without Node on his own computer. Not run yet — the first run may show errors in the 79–83 work that was written without dependencies.
+
+## 2026-12-04 (83) — «سهم» mode: organizer sets chances for hand-added players and reserves
+
+- Add-player form (manual / in-person sign-up) has «تعداد سهم» (1..N) when the tournament uses the «سهم» mode. Every row in the participants list has a chance selector before the start (works for hand-added players and for admitted reserves, who join with 1 chance); after the start it shows «× سهم». New action `setParticipantChances` (before the start only; same permission as other participant edits). Bulk add still gives 1 chance.
+- Code: `actions.ts` (`addParticipant`, `setParticipantChances`), `manage/controls.tsx`, `manage/pages.tsx`. No migration. Verified: syntax check only (no dependencies here) — run `pnpm check` / build and try it in a `[TEST]` tournament.
+
+## 2026-12-04 (82) — Start preview for every tournament format (owner request)
+
+- The «پیش‌نمایش بازی‌ها و جابه‌جایی بازیکنان» card (before the start, status draft/registration) now shows the **whole plan** for every format, not only round 1: single elimination (all rounds, byes, third place), double elimination (winners bracket, losers bracket, grand final; or a single bracket when the losers bracket is off), «سهم» mode (one section per table + the champions' final with «اول جدول ۱» style placeholders), league (every week's fixtures), groups + knockout (the real groups and the knockout bracket with «اول گروه A» vs «دوم گروه B» placeholders), Swiss (round 1; later rounds depend on results). Leaderboard has no matches.
+- Known matches are exactly what the start builds (same engine functions); later rounds show «برندهٔ …» / «بازندهٔ …» (a bye winner is shown by name). Tapping two player chips still swaps their places (draw swap unchanged). Sections are collapsible.
+- Code: `src/features/tournaments/preview.ts` (new `StartPreview { sections }` model, `startPreview(t, ids, chances)`), `manage/start-preview.tsx`, `manage/pages.tsx`; `tests/unit/tournament-preview.test.ts` rewritten. Logic was run with plain node against the compiled engine (outputs checked by eye); vitest / `pnpm check` / build / browser were **not** run (no dependencies here).
+
+## 2026-12-04 (81) — Double elimination «سهم» mode (owner request)
+
+- Tournament form (double elimination): «تعداد سهم» (1 = off, max 8) and «صعود از هر جدول». With N > 1 chances the start builds **N parallel double-elimination tables** inside the same tournament (matches carry `groupIndex` = table number, keys `T<k>:…`; table k holds everyone who bought more than k chances; a table with one player has no matches and that player qualifies automatically). The losers-bracket switch is ignored/hidden in this mode; the grand-final option applies per table.
+- **Buying chances:** the paid registration box shows «تعداد سهم» buttons (1..N) and the total price; amount = fee × chances (discount codes apply to the total); `TournamentEntry.chances` is copied to `TournamentParticipant.chances` after payment. Chances can only be bought at registration. The player list shows «× سهم».
+- **Champions' final:** when all table matches are done, «ساخت فینال قهرمانان» (same button as «شروع مرحلهٔ حذفی» in groups) takes the top K of every table (ranked per table with the normal double-elimination rules), interleaved by table (`knockoutSeeds`) into a single-elimination bracket. One person may hold several seats there (qualified from several tables, owner approved); `separateSelfMatches` stops them meeting themself in round 1 (later rounds: the organizer records the result as usual). Table results lock once the final exists. Final ranks: champions' final order, everyone else shares the next rank.
+- Code: `engine.ts` (`chanceTables`, `separateSelfMatches`), `service.ts` (`startTournament`, `startKnockout`, `chanceQualifiers`, `computeRanks`, completion), `entries.ts`, `actions.ts` (`registerPaid`), board/form/widget components. Result locks now use `groupIndex !== null` instead of `stage === "GROUP"` (same behaviour for groups). New columns `tournaments.chanceCount`, `tournament_participants.chances`, `tournament_entries.chances` (migration `20261204150000_tournament_chances`).
+- Not done yet: admin cannot set chances for hand-added players (they get 1 chance); paid reserves also get 1 chance.
+- Verified: syntax check only. **No** `pnpm check` / build / browser test was possible (no dependencies, no network). Run them and test with a `[TEST]` tournament (3 chances, several players, play tables, build the final) before deploying.
+
+## 2026-12-04 (80) — Double elimination: losers bracket can be turned off (owner request)
+
+- New checkbox «جدول بازندگان فعال باشد» in the tournament form (double elimination only; locked after the start like the other bracket options). Off → the start builds a single-elimination bracket (WINNERS stage only, no third-place match), the board shows it as «جدول حذفی», final ranks use the single-elimination rules; the grand-final options are hidden. Default stays on, so existing tournaments are unchanged.
+- New DB column `tournaments.losersBracket` (default true), migration `20261204120000_tournament_losers_bracket`; applied by the normal update command.
+- Unit test for the new schema field added. Verified: code review only (no dependencies / no network in this environment) — run `pnpm check`, `pnpm build` and a `[TEST]` double-elimination tournament with the checkbox off before deploying.
+- Planned next (not built yet): «سهم» mode — N double-elimination tables per tournament, one table per bought chance, top K of each table into a champions' final (one name may appear twice there).
+
 ## 2026-12-04 (79) — Game lists: login required + two customer SMS templates (owner request)
 
 - **Login required** to send a game list: `submitGameRequest` refuses anonymous visitors (server-side), and on the catalog the bar button «ارسال برای پشتیبان» first calls `getGameRequestAuth()`; anonymous → toast + redirect to `/login?next=<catalog page>` (picked games stay on the device, so the customer returns to the same list). Logged-in customers get name / family name / mobile prefilled from their account (saved form values win). The request is always linked to the account.

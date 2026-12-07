@@ -166,7 +166,7 @@ async function Registration({ t }: { t: TournamentView }) {
   return (
     <div className="space-y-3">
       {refund ? <Alert variant="warning">یکی از پرداخت‌های شما برای این تورنومنت به ثبت‌نام نرسید و مبلغ آن بازگردانده می‌شود.</Alert> : null}
-      <RegistrationBox tournamentId={t.id} slug={t.slug} state={waitlist ? "waitlist" : full ? "full" : "open"} defaultName={user.name} feeLabel={feeLabel} teamSize={t.teamSize} questions={t.signupQuestions} />
+      <RegistrationBox tournamentId={t.id} slug={t.slug} state={waitlist ? "waitlist" : full ? "full" : "open"} defaultName={user.name} feeLabel={feeLabel} chanceCount={t.chanceCount} feePerChanceToman={Number(BigInt(t.entryFee) / BigInt(10))} teamSize={t.teamSize} questions={t.signupQuestions} />
     </div>
   );
 }
@@ -206,6 +206,7 @@ function Participants({ t }: { t: TournamentView }) {
                   {p.members.length ? <span className="block truncate text-xs text-muted-foreground">{p.members.join("، ")}</span> : null}
                 </span>
                 {p.disqualifiedAt ? <span className="text-xs text-destructive">حذف‌شده</span> : null}
+                {p.chances > 1 ? <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground">{formatNumber(p.chances)} سهم</span> : null}
                 {p.groupIndex !== null && t.format === "GROUPS_KNOCKOUT" ? <span className="ms-auto text-xs text-muted-foreground">{groupName(p.groupIndex)}</span> : null}
               </li>
             ))}

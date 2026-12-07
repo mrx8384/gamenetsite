@@ -233,6 +233,39 @@ export function knockoutSeeds(qualifiedByGroup: string[][]): string[] {
   return out;
 }
 
+// ───────────── «سهم» mode: parallel double-elimination tables ─────────────
+
+/**
+ * One double-elimination table per chance. `tables[k]` = participant ids playing table k (a player with 3 chances is
+ * in tables 0, 1 and 2). Match keys are prefixed `T<k>:` and `groupIndex` = k. Tables with fewer than 2 players
+ * have no matches (their only player qualifies automatically).
+ */
+export function chanceTables(tables: string[][], opts: { grandFinal?: GrandFinalMode } = {}): MatchSpec[] {
+  const out: MatchSpec[] = [];
+  tables.forEach((ids, k) => {
+    if (ids.length < 2) return;
+    const p = (key: string) => `T${k}:${key}`;
+    for (const m of doubleElimination(ids, opts)) {
+      out.push({ ...m, key: p(m.key), groupIndex: k, next: m.next ? { ...m.next, key: p(m.next.key) } : null, loser: m.loser ? { ...m.loser, key: p(m.loser.key) } : null });
+    }
+  });
+  return out;
+}
+
+/**
+ * In a bracket where one person holds two seats (champions' final), a first-round match must not pair the person
+ * with themself: swap the second player with another first-round match when that happens.
+ */
+export function separateSelfMatches(specs: MatchSpec[]): MatchSpec[] {
+  const first = specs.filter((m) => m.stage === "WINNERS" && m.round === 1);
+  for (const m of first) {
+    if (!m.player1 || m.player1 !== m.player2) continue;
+    const other = first.find((o) => o !== m && o.player2 && o.player2 !== m.player1 && o.player1 !== m.player1 && o.player1 !== o.player2);
+    if (other) [m.player2, other.player2] = [other.player2, m.player2];
+  }
+  return specs;
+}
+
 // ───────────── Byes ─────────────
 
 export interface LiveMatch {
