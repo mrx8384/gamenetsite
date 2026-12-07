@@ -1,5 +1,9 @@
 # Progress Log
 
+## 2026-12-06 (91) — Type fix in board.tsx
+
+- `pnpm build` failed in the type check: the new `flash(type, msg: string)` helper (PROGRESS 87) received `res.error`, which is `string | undefined`. `flash` now takes an optional message and falls back to a default text. No behaviour change otherwise.
+
 ## 2026-12-06 (90) — Security review + game-list SMS abuse limits
 
 - Reviewed the code for security problems. Good: sessions (`__Host-` httpOnly cookie, DB sessions), password hashing (argon2), rate limits in PostgreSQL on login / OTP / register / reset / support / game lists, tagged-template raw SQL only (no injection), rich text sanitized on the server, API keys stored hashed, uploads re-encoded through sharp, strict CSP, admin routes check the role on the server.

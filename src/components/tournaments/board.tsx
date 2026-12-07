@@ -26,7 +26,8 @@ type Match = TournamentView["matches"][number];
 const fa = (n: number) => n.toLocaleString("fa-IR");
 
 /** Toast + an in-board notice: toasts live in <body> and are hidden while the board is full screen. */
-function flash(type: "success" | "error", msg: string) {
+function flash(type: "success" | "error", message?: string) {
+  const msg = message ?? (type === "error" ? "خطایی رخ داد. لطفاً دوباره تلاش کنید." : "انجام شد.");
   if (type === "error") toast.error(msg);
   else toast.success(msg);
   window.dispatchEvent(new CustomEvent("tournament-flash", { detail: { type, msg } }));

@@ -61,7 +61,8 @@ Shop + cart + checkout + orders (Bale wallet gateway, test token so far) · news
 - **Start preview** now also lists group fixtures and hides bye-vs-bye matches (PROGRESS 88).
 - **Knockout preview during the group stage** (PROGRESS 89): board shows who would meet whom from the current group standings (marked «فعلاً»).
 - **Security review** (PROGRESS 90): game-list SMS now limited per account (10 lists/day) and per mobile (3 SMS/day). Open check: ArvanCloud real-IP nginx step must be in place (DEPLOYMENT §5b).
-- **Last PROGRESS entry: 90** (next entry = 91).
+- **Type fix** (PROGRESS 91): `flash()` in board.tsx accepts an optional message (build failed on `string | undefined`).
+- **Last PROGRESS entry: 91** (next entry = 92).
 
 ## GameNet software ↔ site (latest work, 2026-11-11)
 - Plan features `GAMENET_APP` («نرم‌افزار مدیریت گیم‌نت») and `GAMENET_REMOTE`; code `src/features/gamenet-license/` (owner's patch). Partner creates the app account with own username/password in the partner panel; end date/remote/status follow the site subscription (after purchase, grant, cancel, approve/suspend, and daily maintenance).
