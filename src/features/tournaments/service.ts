@@ -103,7 +103,7 @@ export async function startTournament(id: string) {
         if (t.chanceCount > 1) {
           // «سهم» mode: table k holds everyone who bought more than k chances.
           const tables = Array.from({ length: t.chanceCount }, (_, k) => participants.filter((p) => p.chances > k).map((p) => p.id));
-          specs = chanceTables(tables, { grandFinal: t.grandFinal as GrandFinalMode });
+          specs = chanceTables(tables, { grandFinal: t.grandFinal as GrandFinalMode, losersBracket: t.losersBracket });
           break;
         }
         specs = t.losersBracket ? doubleElimination(ids, { grandFinal: t.grandFinal as GrandFinalMode }) : singleElimination(ids, { thirdPlace: false });
@@ -494,8 +494,8 @@ export async function clearMatch(matchId: string) {
  * tournaments, the knockout was played); reopens it if a result was cleared afterwards.
  */
 /** «سهم» mode: the top `advancePerGroup` of every table, in table order (a table without matches → its only player). */
-function chanceQualifiers(
-  t: { chanceCount: number; advancePerGroup: number | null; pointsWin: number; pointsDraw: number; pointsLoss: number; tiebreak: string },
+export function chanceQualifiers(
+  t: { chanceCount: number; advancePerGroup: number | null; losersBracket?: boolean; pointsWin: number; pointsDraw: number; pointsLoss: number; tiebreak: string },
   participants: { id: string; seed: number; groupIndex: number | null; chances: number }[],
   matches: RankMatch[],
 ): string[][] {
@@ -508,7 +508,9 @@ function chanceQualifiers(
       out.push(members.slice(0, per).map((p) => p.id));
       continue;
     }
-    const ranks = computeRanks({ ...t, format: "DOUBLE_ELIMINATION", chanceCount: 1 }, members, tm);
+    // Each table is ranked on its own: double-elimination rules, or single-elimination rules (champion, finalist, then
+    // by the round of elimination; ties are broken by seed below) when the losers bracket is off.
+    const ranks = computeRanks({ ...t, format: t.losersBracket === false ? "SINGLE_ELIMINATION" : "DOUBLE_ELIMINATION", chanceCount: 1 }, members, tm);
     const seed = new Map(members.map((p) => [p.id, p.seed]));
     out.push([...ranks.entries()].sort((a, b) => a[1] - b[1] || (seed.get(a[0]) ?? 0) - (seed.get(b[0]) ?? 0)).slice(0, per).map(([pid]) => pid));
   }

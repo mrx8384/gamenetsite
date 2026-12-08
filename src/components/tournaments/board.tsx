@@ -593,10 +593,12 @@ function KnockoutPreviewCard({ t, names }: { t: TournamentView; names: Map<strin
 
 /** Winners bracket + losers bracket + grand final of one double-elimination table. */
 function DoubleBracket({ matches, ...ctx }: Ctx & { matches: Match[] }) {
+  // «سهم» tables with the losers bracket off are plain single-elimination tables.
+  const single = !matches.some((m) => m.stage === "LOSERS" || m.stage === "GRAND_FINAL");
   return (
     <>
-      <EliminationSection title={STAGE_LABELS.WINNERS} matches={matches.filter((m) => m.stage === "WINNERS")} roundLabel={(r) => `دور ${fa(r)}`} {...ctx} />
-      <EliminationSection title={STAGE_LABELS.LOSERS} matches={matches.filter((m) => m.stage === "LOSERS")} roundLabel={(r) => `دور ${fa(r)}`} {...ctx} />
+      <EliminationSection title={single ? "جدول حذفی" : STAGE_LABELS.WINNERS} matches={matches.filter((m) => m.stage === "WINNERS")} roundLabel={(r) => `دور ${fa(r)}`} {...ctx} />
+      {single ? null : <EliminationSection title={STAGE_LABELS.LOSERS} matches={matches.filter((m) => m.stage === "LOSERS")} roundLabel={(r) => `دور ${fa(r)}`} {...ctx} />}
       {matches.some((m) => m.stage === "GRAND_FINAL") ? (
         <Card>
           <CardHeader><CardTitle className="text-base">فینال بزرگ</CardTitle></CardHeader>

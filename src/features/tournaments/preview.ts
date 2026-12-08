@@ -109,7 +109,7 @@ export function startPreview(t: PreviewInput, ids: string[], chances: Record<str
       if (tableCount > 1) {
         // «سهم» mode: table k holds everyone who bought more than k chances.
         const tables = Array.from({ length: tableCount }, (_, k) => ids.filter((id) => (chances[id] ?? 1) > k));
-        const specs = chanceTables(tables, { grandFinal });
+        const specs = chanceTables(tables, { grandFinal, losersBracket: t.losersBracket !== false });
         const sections: PreviewSection[] = tables.map((members, k) => {
           const own = specs.filter((m) => m.groupIndex === k);
           return {

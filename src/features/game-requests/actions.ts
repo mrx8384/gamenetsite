@@ -16,7 +16,7 @@ import { notifyBaleGroup } from "@/features/bale/notify";
 import { gameRequestText } from "@/features/bale/logic";
 import { consoleLabel, newGameRequestCode } from "./constants";
 import { sendGameRequestSms } from "./sms";
-import { gameRequestSchema, gameRequestStatusSchema, staffNoteSchema } from "./schemas";
+import { gameRequestSchema, gameRequestStatusSchema, staffNoteSchema, gameRequestItemInstalledSchema } from "./schemas";
 
 const LOGIN_REQUIRED_ERROR = "برای ارسال لیست بازی ابتدا وارد حساب کاربری شوید.";
 
@@ -103,6 +103,26 @@ async function staff(roles: ("ADMIN" | "SUPPORT")[] = ["ADMIN", "SUPPORT"]) {
   }
 }
 
+/**
+ * Staff-only (ADMIN + SUPPORT): marks one game of a request as copied to the console («ریخته شد») or removes the mark.
+ * Stored on the request item, so it survives reloads, is shared between staff and is independent per request.
+ * It never changes the request's own status.
+ */
+export async function setGameRequestItemInstalled(itemId: unknown, installed: unknown): Promise<ActionResult<{ installed: boolean }>> {
+  const me = await staff();
+  if (!me) return fail("دسترسی غیرمجاز.");
+  const parsed = gameRequestItemInstalledSchema.safeParse({ itemId, installed });
+  if (!parsed.success) return fail("درخواست نامعتبر است.");
+  const want = parsed.data.installed;
+  const { count } = await db.gameRequestItem.updateMany({
+    where: { id: parsed.data.itemId },
+    data: want ? { installedAt: new Date(), installedById: me.id } : { installedAt: null, installedById: null },
+  });
+  if (!count) return fail("بازی پیدا نشد (شاید درخواست حذف شده است).");
+  revalidatePath("/admin/game-requests");
+  return ok({ installed: want }, want ? "علامت «ریخته شد» خورد." : "علامت برداشته شد.");
+}
+
 export async function setGameRequestStatus(id: unknown, status: unknown): Promise<ActionResult<undefined>> {
   const me = await staff();
   if (!me) return fail("دسترسی غیرمجاز.");
@@ -129,9 +149,20 @@ export async function saveGameRequestNote(id: unknown, note: unknown): Promise<A
   const parsed = staffNoteSchema.safeParse(note);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "یادداشت نامعتبر است.");
   if (typeof id !== "string") return fail("درخواست نامعتبر است.");
-  const { count } = await db.gameRequest.updateMany({ where: { id }, data: { staffNote: parsed.data || null } });
-  if (!count) return fail("درخواست پیدا نشد.");
+  const before = await db.gameRequest.findUnique({ where: { id }, select: { code: true, firstName: true, lastName: true, staffNote: true } });
+  if (!before) return fail("درخواست پیدا نشد.");
+  await db.gameRequest.update({ where: { id }, data: { staffNote: parsed.data || null } });
   revalidatePath("/admin/game-requests");
+  // A new or changed note is also posted to the staff group in Bale (never fails the save).
+  if (parsed.data && parsed.data !== (before.staffNote ?? "")) {
+    const text = [
+      `📝 یادداشت لیست بازی ${before.code} — ${before.firstName} ${before.lastName}`,
+      parsed.data,
+      `ثبت‌کننده: ${me.name}`,
+      `${env.APP_URL.replace(/\/+$/, "")}/admin/game-requests?q=${before.code}`,
+    ].join("\n");
+    after(() => notifyBaleGroup("gameRequests", text));
+  }
   return ok(undefined, "یادداشت ذخیره شد.");
 }
 

@@ -70,6 +70,17 @@ describe("start preview = what the start builds", () => {
     expect(p.sections[3]!.title).toBe("فینال قهرمانان");
   });
 
+  it("«سهم» mode with the losers bracket off: single-elimination tables, no losers bracket / grand final", () => {
+    const chances = { p1: 2, p2: 2, p3: 1, p4: 1 };
+    const p = startPreview({ ...base, format: "DOUBLE_ELIMINATION", chanceCount: 2, advancePerGroup: 1, losersBracket: false }, ["p1", "p2", "p3", "p4"], chances)!;
+    expect(p.sections).toHaveLength(3); // 2 tables + champions' final
+    const names = p.sections.flatMap((s) => (s.rounds ?? []).map((r) => r.name));
+    expect(names.some((n) => n.includes("بازندگان") || n.includes("فینال بزرگ"))).toBe(false);
+    expect(p.sections[0]!.rounds!.map((r) => r.matches.length)).toEqual([2, 1]); // 4 players: semi-finals + final
+    expect(p.sections[1]!.rounds!).toHaveLength(1); // 2 players: just the final
+    expect(p.sections[2]!.title).toBe("فینال قهرمانان");
+  });
+
   it("swiss shows round 1 only; leaderboard and too few players have no preview", () => {
     const s = startPreview({ ...base, format: "SWISS" }, ids(5))!;
     expect(s.sections[0]!.rounds).toHaveLength(1);

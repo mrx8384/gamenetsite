@@ -236,16 +236,18 @@ export function knockoutSeeds(qualifiedByGroup: string[][]): string[] {
 // ───────────── «سهم» mode: parallel double-elimination tables ─────────────
 
 /**
- * One double-elimination table per chance. `tables[k]` = participant ids playing table k (a player with 3 chances is
+ * One table per chance (double elimination, or single elimination when `losersBracket` is false). `tables[k]` = participant ids playing table k (a player with 3 chances is
  * in tables 0, 1 and 2). Match keys are prefixed `T<k>:` and `groupIndex` = k. Tables with fewer than 2 players
  * have no matches (their only player qualifies automatically).
  */
-export function chanceTables(tables: string[][], opts: { grandFinal?: GrandFinalMode } = {}): MatchSpec[] {
+export function chanceTables(tables: string[][], opts: { grandFinal?: GrandFinalMode; losersBracket?: boolean } = {}): MatchSpec[] {
   const out: MatchSpec[] = [];
   tables.forEach((ids, k) => {
     if (ids.length < 2) return;
     const p = (key: string) => `T${k}:${key}`;
-    for (const m of doubleElimination(ids, opts)) {
+    // losersBracket === false: every table is a plain single-elimination bracket (no losers bracket, no grand final).
+    const specs = opts.losersBracket === false ? singleElimination(ids, { thirdPlace: false }) : doubleElimination(ids, { grandFinal: opts.grandFinal });
+    for (const m of specs) {
       out.push({ ...m, key: p(m.key), groupIndex: k, next: m.next ? { ...m.next, key: p(m.next.key) } : null, loser: m.loser ? { ...m.loser, key: p(m.loser.key) } : null });
     }
   });

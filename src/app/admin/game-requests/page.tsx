@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { ImageOff, ListChecks, Phone, Search, UserRound } from "lucide-react";
+import { ListChecks, Phone, Search, UserRound } from "lucide-react";
 import type { Prisma } from "@/generated/prisma/client";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { GameRequestActions } from "@/components/admin/game-requests/request-actions";
+import { RequestItems } from "@/components/admin/game-requests/request-items";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -73,7 +73,7 @@ async function Requests({ searchParams }: { searchParams: Promise<SP> }) {
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       include: {
-        items: { orderBy: { position: "asc" }, select: { id: true, name: true, platform: true, image: { select: { storageKey: true } } } },
+        items: { orderBy: { position: "asc" }, select: { id: true, name: true, platform: true, installedAt: true, image: { select: { storageKey: true } } } },
         user: { select: { id: true } },
         handledBy: { select: { name: true } },
       },
@@ -152,21 +152,7 @@ async function Requests({ searchParams }: { searchParams: Promise<SP> }) {
                     <p className="text-sm font-semibold">{formatNumber(r.items.length)} بازی</p>
                   </div>
 
-                  <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-8">
-                    {r.items.map((it) => (
-                      <li key={it.id}>
-                        <span className="relative block aspect-[3/4] overflow-hidden rounded-lg border bg-secondary">
-                          {it.image ? (
-                            <Image src={mediaUrl(it.image.storageKey)} alt={it.name} fill sizes="(min-width:1024px) 10vw, (min-width:640px) 18vw, 30vw" className="object-cover" />
-                          ) : (
-                            <ImageOff className="absolute inset-0 m-auto size-6 text-muted-foreground" aria-hidden />
-                          )}
-                          <span className="ltr absolute bottom-1 start-1 rounded bg-brand-black/75 px-1.5 text-[10px] font-bold text-white">{it.platform}</span>
-                        </span>
-                        <span className="mt-1 line-clamp-2 block text-xs font-medium leading-5">{it.name}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <RequestItems items={r.items.map((it) => ({ id: it.id, name: it.name, platform: it.platform, imageUrl: it.image ? mediaUrl(it.image.storageKey) : null, installed: it.installedAt !== null }))} />
 
                   <GameRequestActions id={r.id} status={r.status} staffNote={r.staffNote ?? ""} canDelete={me.role === "ADMIN"} copyText={copyText} />
                 </Card>

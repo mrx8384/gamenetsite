@@ -62,7 +62,10 @@ Shop + cart + checkout + orders (Bale wallet gateway, test token so far) · news
 - **Knockout preview during the group stage** (PROGRESS 89): board shows who would meet whom from the current group standings (marked «فعلاً»).
 - **Security review** (PROGRESS 90): game-list SMS now limited per account (10 lists/day) and per mobile (3 SMS/day). Open check: ArvanCloud real-IP nginx step must be in place (DEPLOYMENT §5b).
 - **Type fix** (PROGRESS 91): `flash()` in board.tsx accepts an optional message (build failed on `string | undefined`).
-- **Last PROGRESS entry: 91** (next entry = 92).
+- **Game-list notes → Bale group** (PROGRESS 92): saving a staff note posts it to the staff group (uses the existing game-lists switch).
+- **«سهم» + losers-bracket switch** (PROGRESS 93): the checkbox now works in «سهم» mode too (off = single-elimination tables). Logic checked with node only; vitest/check/build/[TEST] browser run/push still to do.
+- **Game-list «ریخته شد» marks** (PROGRESS 94): staff tap each game cover in Admin → لیست بازی‌ها; stored on the request item (`installedAt`/`installedById`, migration `20261208120000_game_request_installed_items`); doesn't change the request status. Untested — run check/build/[TEST] first.
+- **Last PROGRESS entry: 94** (next entry = 95).
 
 ## GameNet software ↔ site (latest work, 2026-11-11)
 - Plan features `GAMENET_APP` («نرم‌افزار مدیریت گیم‌نت») and `GAMENET_REMOTE`; code `src/features/gamenet-license/` (owner's patch). Partner creates the app account with own username/password in the partner panel; end date/remote/status follow the site subscription (after purchase, grant, cancel, approve/suspend, and daily maintenance).

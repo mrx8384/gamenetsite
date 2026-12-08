@@ -1,5 +1,23 @@
 # Progress Log
 
+## 2026-12-08 (94) — Game lists: staff mark each game «ریخته شد» (owner request)
+
+- In Admin → لیست بازی‌ها (ADMIN + SUPPORT only, not the public catalog) every game cover is a button: tap it after copying the game to the console → the cover turns grey and faded, a big red cross and a small «ریخته شد» label appear; tap again to remove the mark. A hint above the covers («روی هر بازی بزنید تا بعد از ریختن روی کنسول علامت بخورد.») and a counter («۳ از ۱۱ ریخته شد») are shown. Works by tap on phones (pressed / focus / hover rings) and mouse on desktop.
+- Stored in the database on the request item: new columns `game_request_items.installedAt` / `installedById` (migration `20261208120000_game_request_installed_items`). Items already belong to exactly one request, so the same game in two requests is independent and everything is deleted with the request (cascade) — no separate table was needed (owner's suggested table / `gameKey` would only duplicate this). Server action `setGameRequestItemInstalled(itemId, installed)` (staff-only, sets the wanted state with an `updateMany`, so two clicks cannot flip each other); it never touches the request's own status. UI: `components/admin/game-requests/request-items.tsx` (optimistic mark, error toast, `router.refresh()`).
+- Numbering note: the owner's brief said «entry 93», but 93 was already used by the «سهم» + losers-bracket change, so this is entry 94.
+- Verified: syntax check only. Not run here (no dependencies / network): `pnpm check`, `pnpm build`, the [TEST] browser run (mark several games, reload, unmark, delete the test request) and the push — do these next.
+
+## 2026-12-08 (93) — «سهم» mode: the losers-bracket checkbox works too (owner request)
+
+- In «سهم» mode (`chanceCount > 1`) the checkbox «جدول بازندگان فعال باشد» is shown and honoured (PROGRESS 81 had hidden/ignored it). Off → every table is a plain single-elimination bracket (`chanceTables(tables, { grandFinal, losersBracket })` uses `singleElimination(ids, { thirdPlace: false })`: no LOSERS / GRAND_FINAL, keys still `T<k>:…`, `groupIndex` = k, a one-player table has no matches and qualifies automatically); the grand-final options are hidden while it is off. Default stays on, so existing tournaments do not change. No migration (column `losersBracket` exists).
+- Ranking per table (`chanceQualifiers`, now exported): with the losers bracket off the table is ranked with the single-elimination rules (champion, finalist, then by round of elimination; ties inside the top K are broken by seed) and the top K go to «فینال قهرمانان». Preview (`startPreview`) and the board show «جدول حذفی» per table (no «جدول بازندگان» / «فینال بزرگ»).
+- Tests: `tournament-engine.test.ts` (chanceTables with the switch off / default on), `tournament-preview.test.ts` (preview), new `tournament-chance-qualifiers.test.ts` (qualifiers, with `@/lib/db` mocked). The same assertions were run once with plain node against the compiled modules and passed; vitest itself, `pnpm check`, `pnpm build`, the [TEST] browser run and the push were **not** done in this environment (no dependencies / network) — do them next.
+
+## 2026-12-08 (92) — Game-list staff notes also go to the Bale staff group (owner request)
+
+- Saving a note on a game list (Admin → لیست بازی‌ها, the «یادداشت» box) now also posts it to the staff group in Bale, together with the list code, the customer's name, who saved it and a link to the list. It posts only when the note is new or changed and not empty; clearing a note posts nothing. Uses the existing «لیست بازی‌ها» group switch in Admin → ربات بله (no new setting). A failed Bale post never blocks the save.
+- Code: `saveGameRequestNote` in `src/features/game-requests/actions.ts`. No migration. Verified: syntax check only — run `pnpm check`.
+
 ## 2026-12-06 (91) — Type fix in board.tsx
 
 - `pnpm build` failed in the type check: the new `flash(type, msg: string)` helper (PROGRESS 87) received `res.error`, which is `string | undefined`. `flash` now takes an optional message and falls back to a default text. No behaviour change otherwise.

@@ -242,9 +242,9 @@ export function TournamentForm({ id, initial, basePath, structureLocked = false 
             {v.format === "DOUBLE_ELIMINATION" ? (
               <>
                 <div className="grid gap-1.5">
-                  <Label htmlFor="t-chances">تعداد سهم (جدول‌های حذفی دوباخت)</Label>
+                  <Label htmlFor="t-chances">تعداد سهم (تعداد جدول‌ها)</Label>
                   <Input id="t-chances" inputMode="numeric" dir="ltr" className="text-start" value={v.chanceCount} onChange={text("chanceCount")} aria-invalid={!!errors.chanceCount} />
-                  <p className="text-xs leading-6 text-muted-foreground">۱ = بدون سهم. اگر بیشتر از ۱ باشد، به همین تعداد جدول ساخته می‌شود و بازیکن هنگام پرداخت چند سهم می‌خرد (هر سهم = یک جدول جدا). بعد از آن، برترین‌های هر جدول در «فینال قهرمانان» بازی می‌کنند.</p>
+                  <p className="text-xs leading-6 text-muted-foreground">۱ = بدون سهم. اگر بیشتر از ۱ باشد، به همین تعداد جدول حذفی دوباخت ساخته می‌شود (با خاموش‌کردن «جدول بازندگان» هر جدول حذفی تک‌باخت می‌شود) و بازیکن هنگام پرداخت چند سهم می‌خرد (هر سهم = یک جدول جدا). بعد از آن، برترین‌های هر جدول در «فینال قهرمانان» بازی می‌کنند.</p>
                   {err("chanceCount")}
                 </div>
                 {(Number(v.chanceCount) || 1) > 1 ? (
@@ -256,10 +256,10 @@ export function TournamentForm({ id, initial, basePath, structureLocked = false 
                 ) : null}
               </>
             ) : null}
-            {v.format === "DOUBLE_ELIMINATION" && (Number(v.chanceCount) || 1) <= 1 ? (
+            {v.format === "DOUBLE_ELIMINATION" ? (
               <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={v.losersBracket} onChange={(e) => set("losersBracket", e.target.checked)} className="size-4 accent-[var(--brand-green-dark)]" /> جدول بازندگان فعال باشد (خاموش = هر بازیکن با یک باخت حذف می‌شود)</label>
             ) : null}
-            {v.format === "DOUBLE_ELIMINATION" && (Number(v.chanceCount) || 1) <= 1 && v.losersBracket ? (
+            {v.format === "DOUBLE_ELIMINATION" && v.losersBracket ? (
               <div className="grid gap-2 sm:col-span-2" role="radiogroup" aria-label="فینال بزرگ">
                 <p className="text-sm font-medium">فینال بزرگ</p>
                 {GRAND_FINAL_MODES.map((m) => (

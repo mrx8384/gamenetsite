@@ -243,6 +243,22 @@ describe("chance tables («سهم» mode)", () => {
     expect(new Set(specs.map((m) => m.key)).size).toBe(specs.length);
   });
 
+  it("losers bracket off: every table is single elimination (no LOSERS / GRAND_FINAL), keys prefixed, one player = no matches", () => {
+    const specs = chanceTables([["a", "b", "c", "d"], ["a", "b"], ["a"]], { losersBracket: false });
+    expect(specs.some((m) => m.stage === "LOSERS" || m.stage === "GRAND_FINAL" || m.stage === "GRAND_FINAL_RESET")).toBe(false);
+    expect(specs.every((m) => m.stage === "WINNERS")).toBe(true);
+    const t0 = specs.filter((m) => m.groupIndex === 0);
+    const t1 = specs.filter((m) => m.groupIndex === 1);
+    expect(t0).toHaveLength(3); // 4 players: 2 semi-finals + final
+    expect(t1).toHaveLength(1); // 2 players: just the final
+    expect(specs.some((m) => m.groupIndex === 2)).toBe(false);
+    expect(specs.every((m) => m.key.startsWith(`T${m.groupIndex}:`) && (!m.next || m.next.key.startsWith(`T${m.groupIndex}:`)) && !m.loser)).toBe(true);
+    expect(new Set(specs.map((m) => m.key)).size).toBe(specs.length);
+    // default stays double elimination
+    expect(chanceTables([["a", "b", "c", "d"]]).some((m) => m.stage === "LOSERS")).toBe(true);
+    expect(chanceTables([["a", "b", "c", "d"]], { losersBracket: true }).some((m) => m.stage === "LOSERS")).toBe(true);
+  });
+
   it("never pairs a person with themself in the first round of the champions' final", () => {
     const specs = knockoutSeeds([["a", "b"], ["a", "c"]]);
     const bracket = separateSelfMatches(singleElimination(specs));

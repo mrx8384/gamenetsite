@@ -34,4 +34,7 @@ export const gameRequestSchema = z.object({
 export type GameRequestInput = z.input<typeof gameRequestSchema>;
 
 export const gameRequestStatusSchema = z.enum(GAME_REQUEST_STATUSES);
+/** Staff mark «ریخته شد» on one game of one request: the wanted state is sent (not a toggle), so two clicks can't flip each other. */
+export const gameRequestItemInstalledSchema = z.object({ itemId: z.string().min(1).max(40), installed: z.boolean() });
+
 export const staffNoteSchema = z.string().trim().max(1000, "حداکثر ۱۰۰۰ کاراکتر");
