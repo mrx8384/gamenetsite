@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarCheck, Handshake, Package, ShieldCheck, Trophy, UserRound } from "lucide-react";
+import { CalendarCheck, Gamepad2, Handshake, Package, ShieldCheck, Trophy, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const items = [
   { href: "/account", label: "اطلاعات حساب", icon: UserRound },
   { href: "/account/orders", label: "سفارش‌های من", icon: Package },
   { href: "/account/bookings", label: "رزروهای من", icon: CalendarCheck },
+  { href: "/account/game-lists", label: "لیست‌های بازی من", icon: Gamepad2 },
   { href: "/account/tournaments", label: "تورنومنت‌های من", icon: Trophy },
   { href: "/account/security", label: "امنیت و نشست‌ها", icon: ShieldCheck },
   { href: "/partner", label: "پنل همکار", icon: Handshake },

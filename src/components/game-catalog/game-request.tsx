@@ -243,9 +243,15 @@ export function GameRequestBar({ texts, defaultConsole }: { texts: GameRequestTe
               <p className="text-sm">
                 کد پیگیری: <span className="ltr font-mono text-base font-bold">{sentCode}</span>
               </p>
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                بستن
-              </Button>
+              <p className="text-xs leading-6 text-muted-foreground">وضعیت لیست را هر زمان در «حساب کاربری ← لیست‌های بازی من» ببینید.</p>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button type="button" variant="outline" onClick={() => router.push("/account/game-lists")}>
+                  مشاهدهٔ لیست‌های من
+                </Button>
+                <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                  بستن
+                </Button>
+              </div>
             </div>
           ) : (
             <form onSubmit={submit} className="space-y-4" noValidate>

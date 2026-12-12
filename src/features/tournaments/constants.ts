@@ -96,6 +96,20 @@ export function reserveOpen(t: { reserveEnabled: boolean; entryFee: bigint | str
   return t.status === "REGISTRATION" && t.maxParticipants !== null && participantCount >= t.maxParticipants;
 }
 
+/**
+ * The status badge shown on cards and pages. While registration is open and every place is taken it says so:
+ * «لیست رزرو فعال است» when the paid reserve list is open, otherwise «ثبت‌نام تکمیل شد». Pure.
+ */
+export function statusBadge(
+  t: { status: TournamentStatusKey; maxParticipants: number | null; entryFee: bigint | string; allowSelfRegistration: boolean; reserveEnabled: boolean },
+  participantCount: number,
+): { label: string; variant: (typeof STATUS_BADGE)[TournamentStatusKey] } {
+  if (t.status === "REGISTRATION" && t.maxParticipants !== null && participantCount >= t.maxParticipants) {
+    return reserveOpen(t, participantCount) ? { label: "لیست رزرو فعال است", variant: "warning" } : { label: "ثبت‌نام تکمیل شد", variant: "secondary" };
+  }
+  return { label: STATUS_LABELS[t.status], variant: STATUS_BADGE[t.status] };
+}
+
 /** How long a completed tournament stays on the public site (owner request 2026-12-03). null = always. */
 export const PUBLIC_AFTER_END_OPTIONS: { value: number | null; label: string }[] = [
   { value: null, label: "همیشه در سایت بماند" },

@@ -148,6 +148,10 @@ export interface TournamentCard {
   registrationClosesAt: string | null;
   participantCount: number;
   maxParticipants: number | null;
+  /** For the status badge («ثبت‌نام تکمیل شد» / «لیست رزرو فعال است»). */
+  entryFee: string;
+  allowSelfRegistration: boolean;
+  reserveEnabled: boolean;
   organizerName: string;
   prize: string | null;
 }
@@ -177,6 +181,9 @@ export async function getPublicTournaments(): Promise<TournamentCard[]> {
     registrationClosesAt: t.registrationClosesAt?.toISOString() ?? null,
     participantCount: t._count.participants,
     maxParticipants: t.maxParticipants,
+    entryFee: t.entryFee.toString(),
+    allowSelfRegistration: t.allowSelfRegistration,
+    reserveEnabled: t.reserveEnabled,
     organizerName: t.organizer?.role === "PARTNER" ? (t.organizer.partnerProfile?.businessName ?? t.organizer.name) : "اتم گیم کلاب",
     prize: t.prize,
   }));

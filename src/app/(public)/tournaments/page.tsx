@@ -9,7 +9,7 @@ import { Container } from "@/components/layout/container";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSiteSettings } from "@/features/settings/site";
-import { FORMAT_LABELS, STATUS_BADGE, STATUS_LABELS } from "@/features/tournaments/constants";
+import { FORMAT_LABELS, statusBadge } from "@/features/tournaments/constants";
 import { getPublicTournaments, type TournamentCard } from "@/features/tournaments/queries";
 import { formatDateTime, formatNumber } from "@/lib/format";
 
@@ -47,7 +47,7 @@ async function TournamentSections({ empty }: { empty: string }) {
     );
   }
   const sections: [string, TournamentCard[]][] = [
-    ["ثبت‌نام باز", all.filter((x) => x.status === "REGISTRATION")],
+    ["در حال ثبت‌نام", all.filter((x) => x.status === "REGISTRATION")],
     ["در حال برگزاری", all.filter((x) => x.status === "IN_PROGRESS")],
     ["پایان‌یافته", all.filter((x) => x.status === "COMPLETED")],
   ];
@@ -57,11 +57,13 @@ async function TournamentSections({ empty }: { empty: string }) {
         <section key={title} className="space-y-4" aria-labelledby={`sec-${title}`}>
           <h2 id={`sec-${title}`} className="text-xl font-bold">{title}</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {list.map((x) => (
+            {list.map((x) => {
+              const badge = statusBadge(x, x.participantCount);
+              return (
               <Link key={x.id} href={`/tournaments/${x.slug}`} className="group flex flex-col gap-3 rounded-xl border bg-surface p-5 shadow-card transition-shadow hover:shadow-lg">
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="font-bold group-hover:text-link">{x.name}</h3>
-                  <Badge variant={STATUS_BADGE[x.status]}>{STATUS_LABELS[x.status]}</Badge>
+                  <Badge variant={badge.variant}>{badge.label}</Badge>
                 </div>
                 <p className="text-sm text-muted-foreground">{x.game}{x.platform ? ` · ${x.platform}` : ""} · {FORMAT_LABELS[x.format]}</p>
                 <div className="mt-auto flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -71,7 +73,8 @@ async function TournamentSections({ empty }: { empty: string }) {
                 </div>
                 <p className="text-xs text-muted-foreground">برگزارکننده: {x.organizerName}{x.prize ? ` — جایزه: ${x.prize}` : ""}</p>
               </Link>
-            ))}
+              );
+            })}
           </div>
         </section>
       ))}

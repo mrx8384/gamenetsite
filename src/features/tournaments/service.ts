@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { isEliminationStage } from "./constants";
-import { markEntryForRefund, refundUnusedReserves } from "./entries";
+import { markEntryForRefund, promoteReserves, refundUnusedReserves } from "./entries";
 import {
   applyResult,
   BracketError,
@@ -710,10 +710,15 @@ export async function rejectClaim(matchId: string) {
 
 // ───────────── Waiting list ─────────────
 
-/** Moves people from the waiting list into free places (free tournaments with open registration). */
+/**
+ * Called whenever a place may have opened before the start (player removed or withdrew, capacity raised, registration
+ * reopened): first the paid reserve list moves in (oldest payment first), then the free waiting list
+ * (free tournaments with open registration). Returns how many people were added.
+ */
 export async function promoteWaitlist(tx: Tx, tournamentId: string): Promise<number> {
+  const fromReserve = await promoteReserves(tx, tournamentId);
   const t = await tx.tournament.findUnique({ where: { id: tournamentId }, select: { status: true, entryFee: true, maxParticipants: true, waitlistEnabled: true } });
-  if (!t || t.status !== "REGISTRATION" || t.entryFee > BigInt(0)) return 0;
+  if (!t || t.status !== "REGISTRATION" || t.entryFee > BigInt(0)) return fromReserve;
   let added = 0;
   for (;;) {
     const count = await tx.tournamentParticipant.count({ where: { tournamentId } });
@@ -729,7 +734,7 @@ export async function promoteWaitlist(tx: Tx, tournamentId: string): Promise<num
     });
     added++;
   }
-  return added;
+  return fromReserve + added;
 }
 
 // ───────────── Predictions ─────────────

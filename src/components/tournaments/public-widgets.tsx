@@ -171,7 +171,7 @@ export function RegistrationBox({
         });
       }}
     >
-      {state === "reserve" ? <p className="text-sm leading-7 text-muted-foreground">با پرداخت {feeLabel} در لیست رزرو قرار می‌گیرید. اگر بازیکنی انصراف دهد یا کنار برود، برگزارکننده شما را جای او می‌گذارد؛ اگر جایی خالی نشد، مبلغ برگردانده می‌شود.</p> : null}
+      {state === "reserve" ? <p className="text-sm leading-7 text-muted-foreground">با پرداخت {feeLabel} در لیست رزرو قرار می‌گیرید. قبل از شروع تورنومنت، اگر بازیکنی انصراف دهد یا ظرفیت باز شود، به‌ترتیب نوبت خودکار به بازیکنان اضافه می‌شوید؛ بعد از شروع، برگزارکننده شما را جای بازیکنی که کنار رفته می‌گذارد. اگر جایی خالی نشد، مبلغ برگردانده می‌شود.</p> : null}
       {state === "waitlist" ? <p className="text-sm font-medium text-warning">ظرفیت پر است؛ با ثبت‌نام در لیست انتظار قرار می‌گیرید و اگر جایی خالی شود خودکار اضافه می‌شوید.</p> : null}
       <Label htmlFor="reg-name">{teamSize ? "نام تیم" : "نام شما در جدول (گیمرتگ)"}</Label>
       <Input id="reg-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-invalid={!!error} aria-describedby={error ? "reg-error" : undefined} />

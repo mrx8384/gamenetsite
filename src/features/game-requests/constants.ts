@@ -24,6 +24,18 @@ export const GAME_REQUEST_STATUS_LABELS: Record<GameRequestStatusKey, string> = 
   DONE: "انجام شد",
 };
 
+/** What the customer sees in «لیست‌های بازی من» (the staff labels above are internal wording). */
+export const GAME_REQUEST_CUSTOMER_STATUS_LABELS: Record<GameRequestStatusKey, string> = {
+  NEW: "ثبت شد",
+  IN_PROGRESS: "در حال انجام",
+  DONE: "آماده تحویل",
+};
+export const GAME_REQUEST_CUSTOMER_STATUS_HINTS: Record<GameRequestStatusKey, string> = {
+  NEW: "لیست شما ثبت شد و به‌زودی بررسی می‌شود.",
+  IN_PROGRESS: "پشتیبان در حال ریختن بازی‌ها روی کنسول شماست.",
+  DONE: "بازی‌های شما ریخته شد؛ کنسول آمادهٔ تحویل است.",
+};
+
 /** Short code like G-4821 (no 0/O/1/I to avoid confusion on the phone). */
 export function newGameRequestCode(random: () => number = Math.random): string {
   const alphabet = "23456789";

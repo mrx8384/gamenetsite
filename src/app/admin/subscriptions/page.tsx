@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Pencil, Plus, Repeat } from "lucide-react";
+import { ChevronDown, Pencil, Plus, Repeat } from "lucide-react";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { DeleteButton } from "@/components/admin/store/delete-button";
 import { PlanDialog } from "@/components/admin/subscriptions/plan-dialog";
@@ -14,7 +14,7 @@ import { EmptyState, LoadingRows } from "@/components/ui/states";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { deletePlan } from "@/features/subscriptions/admin-actions";
 import { ENTITLEMENTS, SUBSCRIPTION_PHASE_LABELS, type EntitlementKey } from "@/features/subscriptions/constants";
-import { subscriptionPhase } from "@/features/subscriptions/entitlement-rules";
+import { summarizeSubscriptions } from "@/features/subscriptions/sales-summary";
 import { requireRole } from "@/lib/auth/dal";
 import { db } from "@/lib/db";
 import { formatDate, formatNumber, formatToman } from "@/lib/format";
@@ -41,8 +41,13 @@ async function SubscriptionsContent() {
   const provider = await getPaymentProvider();
   const [plans, subs] = await Promise.all([
     db.subscriptionPlan.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], include: { _count: { select: { subscriptions: true } } } }),
-    db.partnerSubscription.findMany({ orderBy: { createdAt: "desc" }, take: 50, include: { plan: { select: { name: true } }, partner: { select: { id: true, businessName: true } } } }),
+    db.partnerSubscription.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 1000,
+      include: { plan: { select: { name: true } }, partner: { select: { id: true, businessName: true } }, payment: { select: { status: true, amount: true, createdAt: true } } },
+    }),
   ]);
+  const summary = summarizeSubscriptions(subs);
   return (
     <div className="space-y-6">
       <Alert variant={provider ? "info" : "warning"}>
@@ -94,19 +99,68 @@ async function SubscriptionsContent() {
 
       <Card>
         <CardHeader><CardTitle>اشتراک‌های همکاران</CardTitle></CardHeader>
-        <CardContent>
-          {subs.length === 0 ? (
+        <CardContent className="space-y-4">
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border bg-secondary/40 p-3">
+              <dt className="text-xs text-muted-foreground">فروش اشتراک در {summary.month.label}</dt>
+              <dd className="mt-1 text-lg font-black">{formatToman(summary.monthTotal)}</dd>
+            </div>
+            <div className="rounded-xl border bg-secondary/40 p-3">
+              <dt className="text-xs text-muted-foreground">خرید آنلاین در این ماه</dt>
+              <dd className="mt-1 text-lg font-black">{formatNumber(summary.monthPurchases)} خرید</dd>
+            </div>
+            <div className="rounded-xl border bg-secondary/40 p-3">
+              <dt className="text-xs text-muted-foreground">همکاران با اشتراک فعال</dt>
+              <dd className="mt-1 text-lg font-black">{formatNumber(summary.partnersWithCurrent)} از {formatNumber(summary.groups.length)}</dd>
+            </div>
+          </dl>
+          {summary.groups.length === 0 ? (
             <p className="text-sm text-muted-foreground">هنوز هیچ همکاری اشتراک ندارد.</p>
           ) : (
-            <ul className="divide-y text-sm">
-              {subs.map((s) => (
-                <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <Link href={`/admin/partners/${s.partner.id}`} className="text-link hover:underline">{s.partner.businessName}</Link>
-                  <span className="flex items-center gap-2 text-muted-foreground">
-                    {s.plan.name}
-                    {s.endsAt ? ` · تا ${formatDate(s.endsAt)}` : null}
-                    <Badge variant={subscriptionPhase(s) === "current" ? "success" : "outline"}>{SUBSCRIPTION_PHASE_LABELS[subscriptionPhase(s)]}</Badge>
-                  </span>
+            <ul className="space-y-2 text-sm">
+              {summary.groups.map((g) => (
+                <li key={g.partner.id}>
+                  <details className="group rounded-xl border bg-surface open:shadow-sm">
+                    <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-xl p-3 hover:bg-secondary/40 [&::-webkit-details-marker]:hidden">
+                      <span className="flex items-center gap-2 font-semibold">
+                        <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+                        {g.partner.businessName}
+                      </span>
+                      <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                        {g.current ? (
+                          <>
+                            {g.current.plan.name}
+                            {g.current.endsAt ? ` · تا ${formatDate(g.current.endsAt)}` : null}
+                            <Badge variant="success">فعال</Badge>
+                          </>
+                        ) : (
+                          <Badge variant="outline">بدون اشتراک فعال</Badge>
+                        )}
+                        {g.monthPaid > BigInt(0) ? <Badge variant="info">این ماه: {formatToman(g.monthPaid)}</Badge> : null}
+                      </span>
+                    </summary>
+                    <div className="space-y-3 border-t p-3">
+                      <p className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span>
+                          جمع پرداخت این همکار: <b className="text-foreground">{formatToman(g.totalPaid)}</b> · در {summary.month.name}: <b className="text-foreground">{formatToman(g.monthPaid)}</b>
+                          {g.monthPurchases ? ` (${formatNumber(g.monthPurchases)} خرید)` : ""} · {formatNumber(g.subscriptions.length)} اشتراک
+                        </span>
+                        <Link href={`/admin/partners/${g.partner.id}`} className="text-link hover:underline">صفحهٔ همکار</Link>
+                      </p>
+                      <ul className="divide-y">
+                        {g.subscriptions.map((s) => (
+                          <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                            <span className="font-medium">{s.plan.name}</span>
+                            <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                              {s.endsAt ? `تا ${formatDate(s.endsAt)}` : null}
+                              <span>{s.paid > BigInt(0) ? formatToman(s.paid) : "رایگان / اعطاشده"}</span>
+                              <Badge variant={s.phase === "current" ? "success" : "outline"}>{SUBSCRIPTION_PHASE_LABELS[s.phase]}</Badge>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </details>
                 </li>
               ))}
             </ul>

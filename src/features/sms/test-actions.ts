@@ -32,7 +32,7 @@ export async function sendTestSms(mobileInput: unknown, kind: unknown): Promise<
     gameReceived: env.SMS_GAME_REQUEST_RECEIVED_TEMPLATE_ID,
     gameReady: env.SMS_GAME_REQUEST_READY_TEMPLATE_ID,
   }[t];
-  const param = t === "otp" ? { name: env.SMS_TEMPLATE_PARAM, value: "12345" } : t === "gameReceived" || t === "gameReady" ? { name: "CODE", value: "G-23456" } : { name: "NAME", value: "تست" };
+  const param = t === "otp" ? { name: env.SMS_TEMPLATE_PARAM, value: "12345" } : t === "gameReceived" || t === "gameReady" ? { name: env.SMS_GAME_REQUEST_PARAM, value: "G-23456" } : { name: "NAME", value: "تست" };
 
   if (env.SMS_PROVIDER === "log") {
     return fail("SMS_PROVIDER روی «log» است؛ پیامک واقعی فرستاده نمی‌شود. در فایل ‎.env‎ مقدار آن را smsir کنید و سایت را ری‌استارت کنید.");

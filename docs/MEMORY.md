@@ -65,7 +65,11 @@ Shop + cart + checkout + orders (Bale wallet gateway, test token so far) · news
 - **Game-list notes → Bale group** (PROGRESS 92): saving a staff note posts it to the staff group (uses the existing game-lists switch).
 - **«سهم» + losers-bracket switch** (PROGRESS 93): the checkbox now works in «سهم» mode too (off = single-elimination tables). Logic checked with node only; vitest/check/build/[TEST] browser run/push still to do.
 - **Game-list «ریخته شد» marks** (PROGRESS 94): staff tap each game cover in Admin → لیست بازی‌ها; stored on the request item (`installedAt`/`installedById`, migration `20261208120000_game_request_installed_items`); doesn't change the request status. Untested — run check/build/[TEST] first.
-- **Last PROGRESS entry: 94** (next entry = 95).
+- **Customer «لیست‌های بازی من»** (PROGRESS 95): `/account/game-lists` shows the customer their lists with status (ثبت شد / در حال انجام / آماده تحویل); no staff-only data; old anonymous lists don't appear.
+- **Game-list SMS variable** (PROGRESS 96): templates use `#ORDERID#` (code sends `ORDERID`; override with `SMS_GAME_REQUEST_PARAM`).
+- **Subscriptions admin page** (PROGRESS 97): grouped per partner (tap to open history + totals), with this Jalali month's sales on top.
+- **Tournament badge + auto reserves** (PROGRESS 98): full → «ثبت‌نام تکمیل شد» / «لیست رزرو فعال است»; before the start paid reserves join automatically when a place opens (`promoteReserves`), after the start the organizer still replaces a dropped player.
+- **Last PROGRESS entry: 98** (next entry = 99).
 
 ## GameNet software ↔ site (latest work, 2026-11-11)
 - Plan features `GAMENET_APP` («نرم‌افزار مدیریت گیم‌نت») and `GAMENET_REMOTE`; code `src/features/gamenet-license/` (owner's patch). Partner creates the app account with own username/password in the partner panel; end date/remote/status follow the site subscription (after purchase, grant, cancel, approve/suspend, and daily maintenance).

@@ -7,7 +7,7 @@ import { LiveRefresh } from "@/components/tournaments/public-widgets";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSectionVisibility } from "@/features/settings/sections";
-import { FORMAT_LABELS, STATUS_BADGE, STATUS_LABELS } from "@/features/tournaments/constants";
+import { FORMAT_LABELS, statusBadge } from "@/features/tournaments/constants";
 import { getPublicTournament } from "@/features/tournaments/queries";
 import { env } from "@/lib/env";
 
@@ -39,7 +39,7 @@ async function Content({ params }: { params: PageProps<"/embed/tournaments/[slug
       <LiveRefresh active={t.status === "IN_PROGRESS"} />
       <header className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-black">{t.name}</h1>
-        <Badge variant={STATUS_BADGE[t.status]}>{STATUS_LABELS[t.status]}</Badge>
+        <Badge variant={statusBadge(t, t.participants.length).variant}>{statusBadge(t, t.participants.length).label}</Badge>
         <span className="text-sm text-muted-foreground">{t.game} · {FORMAT_LABELS[t.format]}</span>
         <a href={url} target="_blank" rel="noopener" className="ms-auto text-sm font-bold text-link hover:underline">مشاهده در اتم گیم کلاب ↗</a>
       </header>

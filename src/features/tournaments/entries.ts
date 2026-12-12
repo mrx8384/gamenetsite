@@ -20,6 +20,41 @@ export async function takenPlaces(tx: Tx, tournamentId: string, now = new Date()
 }
 
 /**
+ * Before the start, with free places: the paid reserves (oldest payment first) join the participants automatically.
+ * Free places = capacity minus real participants and unpaid registrations still inside their payment window, so
+ * someone who is paying for the freed place is not overtaken. During the tournament a reserve replaces a specific
+ * dropped player instead (organizer action), so nothing happens here. Returns how many reserves were admitted.
+ */
+export async function promoteReserves(tx: Tx, tournamentId: string): Promise<number> {
+  const t = await tx.tournament.findUnique({ where: { id: tournamentId }, select: { status: true, maxParticipants: true } });
+  if (!t || t.status !== "REGISTRATION" || !t.maxParticipants) return 0;
+  let added = 0;
+  for (;;) {
+    const taken = await takenPlaces(tx, tournamentId);
+    if (taken >= t.maxParticipants) break;
+    const entry = await tx.tournamentEntry.findFirst({
+      where: { tournamentId, kind: "RESERVE", status: "PAID", participantId: null },
+      orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }],
+    });
+    if (!entry) break;
+    if (await tx.tournamentParticipant.findFirst({ where: { tournamentId, userId: entry.userId }, select: { id: true } })) {
+      // Already a player (e.g. registered normally afterwards): this reserve payment is not needed.
+      await tx.tournamentEntry.update({ where: { id: entry.id }, data: { status: "REFUND_NEEDED", note: "کاربر از قبل در تورنومنت بود؛ مبلغ رزرو باید برگردانده شود" } });
+      continue;
+    }
+    const count = await tx.tournamentParticipant.count({ where: { tournamentId } });
+    let name = entry.name;
+    for (let k = 2; await tx.tournamentParticipant.findFirst({ where: { tournamentId, name }, select: { id: true } }); k++) name = `${entry.name.slice(0, 55)} (${k})`;
+    const p = await tx.tournamentParticipant.create({
+      data: { tournamentId, userId: entry.userId, name, seed: count + 1, chances: entry.chances, members: entry.members, answers: entry.answers ?? undefined },
+    });
+    await tx.tournamentEntry.update({ where: { id: entry.id }, data: { participantId: p.id, note: "از لیست رزرو خودکار به شرکت‌کنندگان اضافه شد" } });
+    added++;
+  }
+  return added;
+}
+
+/**
  * Gateway result for a paid registration. The player joins the tournament only now, inside a lock on the
  * tournament. If that is no longer possible (registration closed, full, name taken), the money is kept on
  * record as REFUND_NEEDED for an admin to return.
@@ -56,6 +91,7 @@ export async function applyEntryPayment(paymentId: string, result: Result): Prom
       const rt = await tx.tournament.findUnique({ where: { id: e.tournamentId }, select: { status: true } });
       if (!rt || rt.status === "COMPLETED" || rt.status === "CANCELLED") return refund("تورنومنت تمام یا لغو شده بود");
       await tx.tournamentEntry.update({ where: { id: e.id }, data: { status: "PAID", paidAt: new Date(), note: null } });
+      await promoteReserves(tx, e.tournamentId); // a place may already be free (someone left while this one was paying)
       return "paid" as const;
     }
     const t = await tx.tournament.findUnique({ where: { id: e.tournamentId }, select: { status: true, maxParticipants: true } });

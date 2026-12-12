@@ -13,7 +13,7 @@ import { Container } from "@/components/layout/container";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { checkInOpen, registrationPhase, reserveOpen, FORMAT_LABELS, groupName, STATUS_BADGE, STATUS_LABELS } from "@/features/tournaments/constants";
+import { checkInOpen, registrationPhase, reserveOpen, statusBadge, FORMAT_LABELS, groupName } from "@/features/tournaments/constants";
 import { getPublicTournament, type TournamentView } from "@/features/tournaments/queries";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { formatDateTime, formatNumber, formatToman } from "@/lib/format";
@@ -62,7 +62,7 @@ async function TournamentContent({ params, searchParams }: { params: Promise<{ s
       <header className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-3xl font-black">{t.name}</h1>
-          <Badge variant={STATUS_BADGE[t.status]}>{STATUS_LABELS[t.status]}</Badge>
+          <Badge variant={statusBadge(t, t.participants.length).variant}>{statusBadge(t, t.participants.length).label}</Badge>
         </div>
         <p className="text-muted-foreground">{t.game}{t.platform ? ` · ${t.platform}` : ""} · {FORMAT_LABELS[t.format]} · برگزارکننده: {t.organizerName}</p>
         <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
@@ -183,7 +183,7 @@ async function Reserve({ t }: { t: TournamentView }) {
   if (isPlayer) return <p className="text-sm text-muted-foreground">شما در این تورنومنت بازی می‌کنید.</p>;
   if (mine) {
     const position = (await db.tournamentEntry.count({ where: { tournamentId: t.id, kind: "RESERVE", status: "PAID", participantId: null, paidAt: { lt: mine.paidAt ?? new Date() } } })) + 1;
-    return <p className="text-sm font-bold text-success">شما در لیست رزرو هستید (نفر {formatNumber(position)}). اگر جایی خالی شود، برگزارکننده شما را جایگزین می‌کند؛ در غیر این صورت مبلغ برگردانده می‌شود.</p>;
+    return <p className="text-sm font-bold text-success">شما در لیست رزرو هستید (نفر {formatNumber(position)}). قبل از شروع، با خالی‌شدن جا خودکار به بازیکنان اضافه می‌شوید؛ بعد از شروع برگزارکننده شما را جایگزین بازیکنِ کنار رفته می‌کند. اگر جایی خالی نشود، مبلغ برگردانده می‌شود.</p>;
   }
   return <RegistrationBox tournamentId={t.id} slug={t.slug} state="reserve" defaultName={user.name} feeLabel={feeLabel} teamSize={t.teamSize} questions={t.signupQuestions} />;
 }
